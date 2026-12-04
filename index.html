@@ -67,6 +67,21 @@ const DIAS = {
     ],
   },
 
+  3: {
+    titulo: "Memory de nosotros",
+    bloques: [
+      // Para usar fotos de ustedes: fotos: ["regalos/dia03-1.jpg", … "regalos/dia03-6.jpg"]
+      { tipo: "memoria", mensaje: "¡Las encontraste todas! ♥", fotos: [] },
+    ],
+  },
+
+  4: {
+    titulo: "Un cupón para ti",
+    bloques: [
+      { tipo: "cupon", talon: "Cupón", encabezado: "Vale por", titulo: "El antojo que tú decidas ☕", detalle: "Vale por un helado, un frappé o lo que tú decidas. Tú eliges cuándo y dónde, yo invito.", validez: "Válido por el mes de diciembre" },
+    ],
+  },
+
   /* ── Días 3 al 24: pásalos aquí desde tu copia privada cuando estén listos ── */
 
 };
@@ -827,7 +842,13 @@ button{font:inherit;color:inherit}
 
   /* ───────── Archivos (con respaldo opcional desde la web publicada) ───────── */
   const esRelativa = (s) => !/^(https?:|data:|blob:|\/)/i.test(s);
+  const INCRUSTADOS = (typeof MEDIOS_INCRUSTADOS === 'object' && MEDIOS_INCRUSTADOS) || {};
   function cargarEn(el, src, alFallar) {
+    if (INCRUSTADOS[src]) {
+      el.addEventListener('error', () => { if (alFallar) alFallar(); }, { once: true });
+      el.src = INCRUSTADOS[src];
+      return;
+    }
     let conRespaldo = false;
     const onErr = () => {
       if (!conRespaldo && RESPALDO && esRelativa(src)) { conRespaldo = true; el.src = RESPALDO + src; return; }
@@ -851,6 +872,7 @@ button{font:inherit;color:inherit}
   }
   async function existeMedio(src) {
     const t = tipoDe(src);
+    if (INCRUSTADOS[src]) return probar(INCRUSTADOS[src], t);
     const ok = await probar(src, t);
     if (ok || !RESPALDO || !esRelativa(src)) return ok;
     return probar(RESPALDO + src, t);
@@ -966,9 +988,9 @@ button{font:inherit;color:inherit}
       const k = `cupon-${n}-${i}`;
       const w = h('div', 'b-cupon-wrap', `
         <div class="b-cupon">
-          <div class="cupon-talon"><span>Vale</span></div>
+          <div class="cupon-talon"><span>${b.talon || 'Vale'}</span></div>
           <div class="cupon-cuerpo">
-            <div class="cupon-sup">Vale por</div>
+            <div class="cupon-sup">${b.encabezado || 'Vale por'}</div>
             <div class="cupon-tit">${b.titulo || ''}</div>
             ${b.detalle ? `<p class="cupon-det">${b.detalle}</p>` : ''}
             <div class="cupon-pie"><span class="cupon-val">${b.validez || 'Válido cuando tú quieras'}</span><button type="button" class="cupon-btn">Canjear</button></div>
