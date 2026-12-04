@@ -82,7 +82,42 @@ const DIAS = {
     ],
   },
 
-  /* ── Días 3 al 24: pásalos aquí desde tu copia privada cuando estén listos ── */
+  5: {
+    titulo: "Nuestra canción",
+    bloques: [
+      { tipo: "musica", spotify: "https://open.spotify.com/track/6KYAodsF0vTJXpZLokpQdP", boton: "Escúchala en Spotify" },
+      { tipo: "nota", texto: `
+        La canción que me recuerda a ti en esta linda época de Navidad <span class="corazones">❤︎❤︎❤︎❤︎</span>
+      ` },
+    ],
+  },
+
+  6: {
+    titulo: "3 cosas que amo de ti",
+    bloques: [
+      { tipo: "flip", tarjetas: ["Tu determinación", "Tu constancia", "Tus nalguitas 🍑"] },
+    ],
+  },
+
+  7: {
+    titulo: "¿Cuánto sabes de nosotros?",
+    bloques: [
+      { tipo: "trivia", mensaje: "¡Te lo sabes todo de nosotros! ♥", preguntas: [
+        { pregunta: "¿Dónde fue nuestra primera cita?", opciones: ["Jocardi", "Maelo", "244"], correcta: 2 },
+        { pregunta: "Nuestra debilidad cuando no hay luz", opciones: ["Sushi", "Pizza", "Perritos"], correcta: 2 },
+        { pregunta: "¿Cuál es nuestro plan favorito juntos?", opciones: ["Rumbear", "Ver pelis", "Comer"], correcta: 2 },
+      ] },
+    ],
+  },
+
+  8: {
+    titulo: "Raspa y gana",
+    bloques: [
+      { tipo: "raspa", etiqueta: "El plan de hoy", titulo: "Navidiemos 🎄", texto: "Hoy toca ver una peli muy navideña junticos.<br><small>*Si Corpoelec lo permite</small>" },
+    ],
+  },
+
+  /* ── Días 9 al 24: pásalos aquí desde tu copia privada cuando estén listos ── */
 
 };
 
@@ -332,6 +367,11 @@ button{font:inherit;color:inherit}
 }
 
 /* bloque: música / video */
+.b-musica{display:grid;gap:12px}
+.btn-spotify{display:inline-flex;align-items:center;justify-content:center;gap:8px;justify-self:center;padding:12px 20px;font-size:15px;text-decoration:none;background:#1DB954;color:#fff;box-shadow:0 3px 0 #148A3D}
+.btn-spotify:active{box-shadow:0 1px 0 #148A3D}
+.btn-spotify svg{width:16px;height:16px;fill:currentColor}
+.corazones{white-space:nowrap;color:#E0102E;font-family:system-ui,sans-serif;font-size:.85em;letter-spacing:1px}
 .b-musica iframe{display:block;width:100%;border:0;border-radius:14px;background:var(--crema)}
 .b-video video,.b-video iframe{display:block;width:100%;max-height:65vh;border:0;border-radius:14px;background:#000}
 .b-video.yt{aspect-ratio:16/9}
@@ -383,6 +423,7 @@ button{font:inherit;color:inherit}
 .raspa-sup{font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--rojo)}
 .raspa-tit{font-family:var(--serif);font-variation-settings:"SOFT" 100,"WONK" 1;font-weight:600;font-size:26px;line-height:1.08}
 .raspa-premio p{margin:0;font-size:15px;line-height:1.45}
+.raspa-premio small{display:block;margin-top:6px;font-size:12.5px;opacity:.7}
 .raspa-capa{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer;transition:opacity .7s}
 .b-raspa.revelada .raspa-capa{opacity:0;pointer-events:none}
 
@@ -1045,6 +1086,9 @@ button{font:inherit;color:inherit}
       const e = spotifyEmbed(b.spotify || b.src || '');
       if (!e) { w.append(h('div', 'falta', '🎵 Aquí va la canción')); return w; }
       w.innerHTML = `<iframe src="${e.url}" height="${e.alto}" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" title="Canción"></iframe>`;
+      if (b.boton) w.append(h('a', 'btn btn-spotify', `${SVG_PLAY}<span>${b.boton === true ? 'Escúchala en Spotify' : b.boton}</span>`));
+      const a = w.querySelector('a');
+      if (a) { a.href = b.spotify || b.src; a.target = '_blank'; a.rel = 'noopener'; }
       return w;
     },
 
