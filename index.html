@@ -24,7 +24,7 @@
        ?reiniciar          → borra lo abierto en ESTE dispositivo
    • Tipos de bloque: nota · audio · foto · galeria · cupon · flip ·
      musica · video · memoria · trivia · raspa · ahorcado · puzzle ·
-     acertijo   (ejemplos de todos en tu copia privada de preparación)
+     acertijo · juego   (ejemplos de todos en tu copia privada de preparación)
    ════════════════════════════════════════════════════════════════════ */
 
 const CONFIG = {
@@ -150,7 +150,14 @@ const DIAS = {
     ],
   },
 
-  /* ── Días 11 y 13 al 24: pásalos aquí desde tu copia privada cuando estén listos ── */
+  11: {
+    titulo: "Flappy Guapa",
+    bloques: [
+      { tipo: "juego", src: "regalos/dia11-flappy.html", titulo: "Flappy Guapa" },
+    ],
+  },
+
+  /* ── Días 13 al 24: pásalos aquí desde tu copia privada cuando estén listos ── */
 
 };
 
@@ -408,6 +415,8 @@ button{font:inherit;color:inherit}
 .b-musica iframe{display:block;width:100%;border:0;border-radius:14px;background:var(--crema)}
 .b-video video,.b-video iframe{display:block;width:100%;max-height:65vh;border:0;border-radius:14px;background:#000}
 .b-video.yt{aspect-ratio:16/9}
+.b-juego-ext{position:relative;flex:none;width:min(100%,360px,max(200px,calc((100vh - 250px) * 9 / 16)));aspect-ratio:9/16;margin:0 auto;border-radius:18px;overflow:hidden;background:#120d24;box-shadow:0 18px 30px -18px rgba(60,20,10,.55)}
+.b-juego-ext iframe{display:block;width:100%;height:100%;border:0}
 .b-video.yt iframe{height:100%}
 .falta{padding:28px 16px;border-radius:14px;text-align:center;background:var(--crema);font-family:var(--mano);font-size:22px;color:rgba(42,34,32,.6)}
 
@@ -1142,6 +1151,16 @@ button{font:inherit;color:inherit}
       return w;
     },
 
+    /* Juego en página aparte (iframe): { tipo: "juego", src: "regalos/archivo.html", titulo: "..." } */
+    juego(b) {
+      const w = h('div', 'b-juego-ext');
+      if (!b.src) { w.append(h('div', 'falta', '🎮 Aquí va el juego')); return w; }
+      const f = document.createElement('iframe');
+      f.src = b.src; f.title = b.titulo || 'Juego'; f.setAttribute('allow', 'autoplay'); f.loading = 'lazy';
+      w.append(f);
+      return w;
+    },
+
     /* ── Minijuegos ── */
 
     memoria(b) {
@@ -1483,7 +1502,7 @@ button{font:inherit;color:inherit}
   }
 
   /* ───────── Copia privada: plan de regalos ───────── */
-  const NOMBRE_TIPO = { nota: 'Nota', audio: 'Audio', foto: 'Foto', galeria: 'Galería', cupon: 'Cupón', flip: 'Flip cards', musica: 'Música', video: 'Video', memoria: 'Memory', trivia: 'Trivia', raspa: 'Raspa y gana', ahorcado: 'Ahorcado', puzzle: 'Rompecabezas', acertijo: 'Acertijo' };
+  const NOMBRE_TIPO = { nota: 'Nota', audio: 'Audio', foto: 'Foto', galeria: 'Galería', cupon: 'Cupón', flip: 'Flip cards', musica: 'Música', video: 'Video', memoria: 'Memory', trivia: 'Trivia', raspa: 'Raspa y gana', ahorcado: 'Ahorcado', puzzle: 'Rompecabezas', acertijo: 'Acertijo', juego: 'Juego' };
   async function montarPlan() {
     const sec = h('section', 'plan', `
       <div class="plan-cab">
