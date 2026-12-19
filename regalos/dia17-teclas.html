@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0e1b3d">
+<title>Teclas Gaiteras</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<style>
+[hidden]{display:none!important}
+body{margin:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+/* Una columna: marcador arriba, escenario nocturno que ocupa el resto */
+:root{--noche:#0e1b3d;--panel:#18295a;--nieve:#f2f7ff;--rojo:#e8414f;--oro:#ffc94a;--pino:#1f8a70;color-scheme:dark}
+html,body{height:100%}
+body{background:var(--noche);color:var(--nieve);font-family:Nunito,system-ui,sans-serif;overflow:hidden}
+.app{height:100%;box-sizing:border-box;max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:10px;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;align-items:center;gap:10px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+header .puntos{font:30px/1 "Lilita One",system-ui,sans-serif;color:var(--oro);min-width:2ch}
+header .vidas{color:var(--rojo);font-size:22px;letter-spacing:2px}
+header .sp{flex:1}
+button{font:800 15px Nunito,system-ui,sans-serif;cursor:pointer;border:0;border-radius:999px;background:var(--panel);color:var(--nieve);padding:8px 14px}
+button:focus-visible{outline:3px solid var(--oro);outline-offset:2px}
+.stage{position:relative;flex:1;min-height:0;border-radius:18px;overflow:hidden;border:2px solid var(--panel)}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.capa{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px;background:rgba(9,17,40,.72)}
+h1{font:400 clamp(34px,10.5vw,52px)/1 "Lilita One",system-ui,sans-serif;margin:0;text-wrap:balance}
+.capa p{margin:0;max-width:32ch;font-size:16px;line-height:1.5}
+.capa button{background:var(--rojo);font-size:20px;padding:13px 34px}
+.capa button:disabled{opacity:.6;cursor:default}
+.leyenda{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;font-size:13px;font-weight:800}
+.leyenda span{background:var(--panel);border-radius:999px;padding:5px 11px}
+.nivel{display:flex;gap:6px;background:var(--panel);border-radius:999px;padding:4px}
+.nivel button{background:transparent;font-size:14px;padding:6px 14px}
+.nivel button[aria-pressed="true"]{background:var(--oro);color:var(--noche)}
+@media (max-width:380px){.app{padding:8px;gap:8px}header{gap:7px;font-size:13px}header .puntos{font-size:24px}header .vidas{font-size:17px;letter-spacing:0}button{font-size:13px;padding:6px 10px}.capa{gap:10px;padding:14px}.capa p{font-size:14px}}
+@media (max-width:300px){header{gap:5px}header .etq{font-size:0}header .etq::before{content:"★ ";font-size:13px}header .puntos{font-size:22px}header .vidas{font-size:15px}button{padding:5px 8px}h1{font-size:32px}.leyenda{gap:5px;font-size:11px}.capa button{font-size:17px;padding:10px 26px}}
+.app.embebido{padding-top:20px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <span class="puntos" id="puntos" aria-label="Puntos">0</span>
+    <span class="vidas" id="vidas" aria-label="Vidas">♥♥♥</span>
+    <span class="sp"></span>
+    <span><span class="etq">Récord </span><span id="record">0</span></span>
+    <button id="sonido" aria-label="Sonido" aria-pressed="true">♪ sí</button>
+    <button id="pausa" aria-label="Pausar">II</button>
+  </header>
+  <div class="stage" id="stage">
+    <canvas id="c" aria-label="Teclas que caen: toca la roja de más abajo"></canvas>
+    <div class="capa" id="capa">
+      <h1 id="titulo">Teclas Gaiteras</h1>
+      <p id="texto">Toca siempre la tecla roja más baja y suena la gaita, con tambora, charrasca y furro. No toques el vacío ni dejes escapar ninguna.</p>
+      <div class="leyenda" id="leyenda"><span>Tecla +1</span><span style="color:var(--oro)">Larga +3</span><span>Racha = más puntos</span><span style="color:var(--rojo)">♥ 3 vidas</span></div>
+      <div class="nivel" id="nivel" role="group" aria-label="Velocidad">
+        <button data-n="0" aria-pressed="false">Suave</button>
+        <button data-n="1" aria-pressed="true">Normal</button>
+        <button data-n="2" aria-pressed="false">Parranda</button>
+      </div>
+      <button id="jugar">Jugar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+if(window.self!==window.top)document.querySelector('.app').classList.add('embebido');
+const $=id=>document.getElementById(id);
+const cv=$('c'),g=cv.getContext('2d'),W=360,N=4,AN=W/N;
+let H=640,escala=1,beatPx=190,yBase=512;
+let estado='inicio',corre=false,puntos=0,vidas=3,combo=0,desp=0,sig=0,finT=0,golpe=0,perfecto=true,pasoUlt=-1,latido=0,nivel=1;
+let tiles=[],textos=[],chispas=[],record=0,sonido=true,audio=null,ruido=null,ultimo=0;
+const err=[0,0,0,0];
+try{record=+localStorage.getItem('teclas-record')||0;nivel=+(localStorage.getItem('teclas-nivel')??1)}catch(e){}
+$('record').textContent=record;
+const azar=(a,b)=>a+Math.random()*(b-a);
+const copos=Array.from({length:70},()=>({x:azar(0,W),y:azar(0,1),r:azar(.8,2.6),v:azar(12,40)}));
+
+/* ── La melodía (original, en aire de gaita zuliana, compás de 6/8) ─────
+   Formato:  NOTA:corcheas   (3 corcheas = 1 pulso, 6 = un compás)
+   Cada nota = una tecla. Cada línea = un compás; el acorde va en ACORDES.
+   La canción se toca dos veces; la segunda, un tono más arriba. */
+const MELODIA=`
+A4:1 C5:1 E5:1 E5:2 D5:1
+F5:2 E5:1 D5:3
+B4:1 D5:1 F5:1 F5:2 E5:1
+E5:2 D5:1 C5:3
+A4:1 C5:1 F5:1 A5:2 G5:1
+F5:1 E5:1 D5:1 F5:3
+E5:1 G#5:1 B5:1 A5:2 G#5:1
+A5:6
+G5:1 G5:1 E5:1 G5:2 A5:1
+G5:2 F5:1 D5:3
+F5:1 F5:1 D5:1 F5:2 G5:1
+E5:3 C5:3
+D5:1 F5:1 A5:1 A5:2 G5:1
+E5:1 A5:1 C6:1 B5:2 A5:1
+G#5:2 B5:1 E5:3
+A5:6`;
+// un acorde por compás: [nota grave, tipo]
+const ACORDES=[[45,'m'],[50,'m'],[43,'7'],[48,'M'],[41,'M'],[50,'m'],[40,'7'],[45,'m'],
+               [48,'M'],[43,'M'],[41,'M'],[48,'M'],[50,'m'],[45,'m'],[40,'7'],[45,'m']];
+const INTERV={m:[0,3,7],M:[0,4,7],'7':[0,4,10]};
+const SUBE=2,COMPASES=ACORDES.length;
+const VEL=[[1.15,1.6],[1.4,2.05],[1.65,2.45]];   // pulsos por segundo: al empezar → al final
+
+const SEMI={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const midi=n=>{const m=/^([A-G])([#b]?)(\d)$/.exec(n);return 12*(+m[3]+1)+SEMI[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0)};
+const hz=m=>440*2**((m-69)/12);
+const armar=(txt,sube)=>txt.trim().split(/\s+/).map(s=>{const[n,d]=s.split(':');return{m:midi(n)+sube,d:+d/3}});
+const CANCION=[...armar(MELODIA,0),...armar(MELODIA,SUBE)];
+
+function preparar(){
+  tiles=[];let b=0,ant=-1,rep=0;
+  for(const n of CANCION){
+    let c;
+    do{c=Math.random()*N|0}while(c===ant&&rep>=1);   // nunca más de 2 seguidas en la misma columna
+    rep=c===ant?rep+1:0;ant=c;
+    tiles.push({m:n.m,d:n.d,b,c,e:'pend',t:0});b+=n.d;
+  }
+}
+const bps=()=>{const[a,z]=VEL[nivel];return a+(z-a)*Math.min(1,sig/tiles.length)};
+const yAbajo=t=>yBase+(desp-t.b)*beatPx;
+
+function medir(){
+  const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;
+  cv.width=r.width*d;cv.height=r.height*d;
+  escala=cv.width/W;H=cv.height/escala;beatPx=H*.3;yBase=H*.8;
+}
+new ResizeObserver(medir).observe($('stage'));
+
+/* ── Sonido ─────────────────────────────────────────────────────────── */
+function sal(nodo,vol,t,dur,ataque=.004){
+  const gn=audio.createGain();
+  gn.gain.setValueAtTime(.0001,t);gn.gain.linearRampToValueAtTime(vol,t+ataque);gn.gain.exponentialRampToValueAtTime(.0008,t+dur);
+  nodo.connect(gn).connect(audio.destination);return gn;
+}
+function osc(tipo,f,t,dur,vol,ataque){
+  const o=audio.createOscillator();o.type=tipo;o.frequency.value=f;sal(o,vol,t,dur,ataque);o.start(t);o.stop(t+dur+.03);return o;
+}
+function chasquido(t,dur,vol,filtro,f,q=1){
+  const s=audio.createBufferSource();s.buffer=ruido;
+  const bq=audio.createBiquadFilter();bq.type=filtro;bq.frequency.value=f;bq.Q.value=q;
+  s.connect(bq);sal(bq,vol,t,dur,.002);s.start(t,Math.random()*.5);s.stop(t+dur+.03);
+}
+// melodía: punteo brillante (como cuatro/mandolina) con cola de campanita
+function nota(f,dur=.5){
+  if(!sonido||!audio)return;
+  const t=audio.currentTime;
+  osc('triangle',f,t,dur,.13);osc('sine',f*2,t,dur*.7,.05);osc('sine',f*3.01,t,dur*.35,.025);
+}
+function zumbido(){
+  if(!sonido||!audio)return;
+  osc('sawtooth',110,audio.currentTime,.28,.09,.002);
+}
+/* Acompañamiento de gaita, un golpe por corchea (6 por compás):
+   charrasca en todas · furro en 1 y 4 · tambora (cuero en 1 y 4, borde en 3 y 6) · cuatro rasgueado */
+function paso(s){
+  latido=s%3===0?1:latido;
+  if(!sonido||!audio)return;
+  const cmp=Math.floor(s/6);
+  if(cmp>=COMPASES*2)return;
+  const p=s%6,[raiz,tipo]=ACORDES[cmp%COMPASES],sube=cmp>=COMPASES?SUBE:0,t=audio.currentTime+.005;
+  chasquido(t,.05,p%3===0?.07:.035,'highpass',5200);                    // charrasca
+  if(p===0||p===3){                                                       // furro: grave con roce
+    const o=osc('sine',hz(raiz+sube-12)*1.06,t,.32,.22,.02);o.frequency.exponentialRampToValueAtTime(hz(raiz+sube-12),t+.12);
+    chasquido(t,.18,.04,'lowpass',260,3);
+  }
+  if(p===0||p===3)osc('sine',p===0?92:78,t,.14,.18,.002);                // tambora: cuero
+  if(p===2||p===5)chasquido(t,.04,.08,'bandpass',2400,4);                 // tambora: borde (palito)
+  if(p!==0&&p!==3)INTERV[tipo].forEach((iv,i)=>osc('triangle',hz(raiz+sube+12+iv),t+i*.008,.12,.028));  // cuatro
+}
+const GRITOS=['¡Epa!','¡Gaita!','¡Dale!','¡Sabroso!','¡Así es!'];
+
+function marcador(){
+  $('puntos').textContent=puntos;
+  $('vidas').textContent='♥'.repeat(vidas)||'—';
+}
+function empezar(){
+  try{
+    audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume();
+    if(!ruido){ruido=audio.createBuffer(1,audio.sampleRate,audio.sampleRate);const d=ruido.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  }catch(e){}
+  if(estado!=='pausa'){
+    puntos=0;vidas=3;combo=0;desp=0;sig=0;finT=0;golpe=0;perfecto=true;corre=false;pasoUlt=-1;
+    textos=[];chispas=[];preparar();marcador();
+  }
+  estado='juego';
+  try{frameElement&&frameElement.scrollIntoView({block:'end',behavior:'smooth'})}catch(e){}
+  $('capa').hidden=true;$('capa').style.display='none';
+}
+function mostrar(titulo,texto,boton){
+  const inicio=estado!=='fin'&&estado!=='pausa';
+  $('leyenda').hidden=!inicio;$('nivel').hidden=estado==='pausa';
+  $('titulo').textContent=titulo;$('texto').textContent=texto;$('jugar').textContent=boton;
+  $('capa').hidden=false;$('capa').style.display='';
+}
+function pausar(){
+  if(estado!=='juego')return;
+  estado='pausa';mostrar('En pausa','La gaita te espera.','Continuar');
+}
+function terminar(gano){
+  estado='fin';corre=false;
+  if(gano&&perfecto)puntos+=20;
+  marcador();
+  const nuevo=puntos>record;
+  if(nuevo){record=puntos;$('record').textContent=record;try{localStorage.setItem('teclas-record',record)}catch(e){}}
+  const cola=nuevo?' ¡Nuevo récord!':'';
+  if(gano){
+    mostrar('¡Feliz Navidad!','Tocaste toda la gaita'+(perfecto?' sin un solo fallo (+20)':'')+'. '+puntos+' puntos.'+cola,'Jugar otra vez');
+    if(sonido&&audio)[57,61,64,69].forEach((m,i)=>setTimeout(()=>nota(hz(m+SUBE),1.2),i*90));
+  }
+  else mostrar('¡Casi!','Llegaste al '+Math.round(sig/tiles.length*100)+' % de la gaita con '+puntos+' puntos.'+cola,'Intentarlo otra vez');
+  $('jugar').disabled=true;setTimeout(()=>$('jugar').disabled=false,700);
+}
+
+const flota=(x,y,t,c,v=.8)=>textos.push({x,y,t,c,vida:v});
+function avanzar(){sig++;if(sig>=tiles.length){corre=false;finT=.9}}
+function fallar(texto,x,y){
+  vidas--;combo=0;perfecto=false;golpe=.35;
+  flota(x,y,texto,'#ff8a95');zumbido();
+  try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}
+  marcador();
+  if(vidas<=0)terminar(false);
+}
+function acertar(t){
+  corre=true;t.e='ok';t.t=.3;combo++;
+  const mult=Math.min(1+Math.floor(combo/10),4),p=(t.d>=2?3:1)*mult;
+  puntos+=p;
+  const x=t.c*AN+AN/2,y=Math.max(60,Math.min(H-90,yAbajo(t)-t.d*beatPx/2));
+  flota(x,y,'+'+p+(mult>1?' x'+mult:''),'#fff4c2');
+  if(combo%10===0)flota(W/2,H*.32,GRITOS[(combo/10-1)%GRITOS.length],'#ffc94a',1.2);
+  for(let i=0;i<8;i++)chispas.push({x,y,vx:azar(-90,90),vy:azar(-130,10),r:azar(1.5,3.5),vida:azar(.3,.6)});
+  nota(hz(t.m),Math.min(1.1,.3+t.d*.35));
+  marcador();avanzar();
+}
+function toque(c){
+  if(estado!=='juego'||finT>0)return;
+  const t=tiles[sig];
+  if(t&&yAbajo(t)<=0)return;                       // la tecla aún no ha entrado en pantalla
+  if(t&&t.c===c){acertar(t);return}
+  err[c]=.3;
+  if(corre)fallar('¡Ahí no!',c*AN+AN/2,H*.5);     // antes del primer toque no se pierde nada
+}
+
+function actualizar(dt){
+  if(finT>0){finT-=dt;if(finT<=0)terminar(true);return}
+  if(!corre)return;
+  desp+=bps()*dt;
+  for(const s=Math.floor(desp*3);pasoUlt<s;)paso(++pasoUlt);
+  const t=tiles[sig];
+  if(t&&yAbajo(t)>H){
+    t.e='fallo';t.t=1;
+    fallar('¡Se escapó!',t.c*AN+AN/2,H-110);
+    if(estado==='juego')avanzar();
+  }
+}
+function animar(dt){
+  golpe=Math.max(0,golpe-dt);latido=Math.max(0,latido-dt*4);
+  for(let i=0;i<N;i++)err[i]=Math.max(0,err[i]-dt);
+  for(const t of tiles)if(t.e==='ok'&&t.t>0)t.t-=dt;
+  for(const q of chispas){q.vida-=dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=380*dt}
+  for(const q of textos){q.vida-=dt;q.y-=50*dt}
+  chispas=chispas.filter(q=>q.vida>0);textos=textos.filter(q=>q.vida>0);
+  for(const c of copos)c.y=(c.y+c.v*dt/H)%1;
+}
+
+/* ── Dibujo ── */
+function circulo(x,y,r,c){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+function poli(p,c){g.fillStyle=c;g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.fill()}
+function rr(x,y,w,h,r){r=Math.min(r,h/2);g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function estrella(cx,cy,R,r,c){
+  g.fillStyle=c;g.beginPath();
+  for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,q=i%2?r:R;g.lineTo(cx+Math.cos(a)*q,cy+Math.sin(a)*q)}
+  g.closePath();g.fill();
+}
+
+function fondo(){
+  const cielo=g.createLinearGradient(0,0,0,H);
+  cielo.addColorStop(0,'#0b1433');cielo.addColorStop(1,'#2c4a8c');
+  g.fillStyle=cielo;g.fillRect(0,0,W,H);
+  circulo(300,80,30,'#fdf3c9');circulo(288,72,27,'#0f1b40');
+  for(let i=0;i<9;i++){
+    const x=i*46-6,h=60+(i*37)%55,b=H-34;
+    for(let j=0;j<3;j++){const y=b-j*h*.27;poli([[x-30+j*6,y],[x+30-j*6,y],[x,y-h*.5]],'#14365a')}
+  }
+  // luces de colores que laten con la tambora
+  const luz=['#e8414f','#ffc94a','#3ec28f','#6fb3ff'];
+  g.strokeStyle='rgba(20,30,60,.7)';g.lineWidth=1.5;g.beginPath();g.moveTo(0,22);
+  for(let x=0;x<=W;x+=30)g.quadraticCurveTo(x+15,34,x+30,22);g.stroke();
+  for(let i=0;i<12;i++){
+    const x=15+i*30;g.globalAlpha=.45+.55*latido*(i%2?1:.6);circulo(x,30,4.5,luz[i%4]);
+  }
+  g.globalAlpha=1;
+  g.fillStyle='#e6effc';g.beginPath();g.moveTo(0,H-38);
+  g.quadraticCurveTo(110,H-62,220,H-38);g.quadraticCurveTo(320,H-20,W,H-46);
+  g.lineTo(W,H);g.lineTo(0,H);g.fill();
+  // carriles
+  for(let i=0;i<N;i++){
+    if(i%2){g.fillStyle='rgba(255,255,255,.045)';g.fillRect(i*AN,0,AN,H)}
+    if(err[i]>0){g.fillStyle='rgba(232,65,79,'+err[i]/.3*.4+')';g.fillRect(i*AN,0,AN,H)}
+  }
+  g.strokeStyle='rgba(255,255,255,.09)';g.lineWidth=1;g.beginPath();
+  for(let i=1;i<N;i++){g.moveTo(i*AN,0);g.lineTo(i*AN,H)}g.stroke();
+}
+
+function dibujarTecla(t,actual,ms){
+  const yb=yAbajo(t)-3,h=t.d*beatPx-6,x=t.c*AN+3,w=AN-6,top=yb-h;
+  if(yb<-4||top>H+4)return;
+  if(t.e==='ok'){
+    if(t.t<=0)return;
+    g.globalAlpha=t.t/.3;rr(x,top,w,h,10);g.fillStyle='#ffe38a';g.fill();g.globalAlpha=1;return;
+  }
+  if(t.e==='fallo'){
+    rr(x,top,w,h,10);g.fillStyle='#2b2b3d';g.fill();
+    g.strokeStyle='#6b6b85';g.lineWidth=3;g.lineCap='round';g.beginPath();
+    const cx=x+w/2,cy=top+h/2,a=Math.min(9,h/3);g.moveTo(cx-a,cy-a);g.lineTo(cx+a,cy+a);g.moveTo(cx+a,cy-a);g.lineTo(cx-a,cy+a);g.stroke();
+    return;
+  }
+  // tecla pendiente: regalo (rojo; las largas, verdes) con cinta dorada y estrella
+  const larga=t.d>=2;
+  rr(x,top,w,h,10);g.fillStyle=larga?'#1f8a70':'#e8414f';g.fill();
+  g.save();rr(x,top,w,h,10);g.clip();
+  g.fillStyle='rgba(255,255,255,.16)';g.fillRect(x,top,w,Math.min(14,h*.25));
+  g.fillStyle='rgba(0,0,0,.14)';g.fillRect(x,yb-8,w,8);
+  g.fillStyle='#ffc94a';g.fillRect(x+w/2-5,top,10,h);
+  if(larga)g.fillRect(x,top+h/2-5,w,10);
+  g.restore();
+  const R=Math.min(13,h*.24);
+  if(R>6)estrella(x+w/2,top+h/2,R,R*.42,'#fff4c2');
+  if(actual){
+    g.globalAlpha=.55+.45*Math.sin(ms/150);g.strokeStyle='#fff4c2';g.lineWidth=3;rr(x,top,w,h,10);g.stroke();g.globalAlpha=1;
+    if(!corre&&estado==='juego'){
+      g.font='24px "Lilita One",system-ui,sans-serif';g.textAlign='center';g.lineWidth=4;
+      g.strokeStyle='#7a1f2b';g.strokeText('¡Toca!',x+w/2,top-12);g.fillStyle='#fff';g.fillText('¡Toca!',x+w/2,top-12);
+    }
+  }
+}
+
+function cuadro(ms){
+  const dt=Math.min((ms-ultimo)/1000||0,.033);ultimo=ms;
+  if(estado==='juego')actualizar(dt);
+  if(estado!=='pausa')animar(dt);
+  g.setTransform(escala,0,0,escala,0,0);
+  if(golpe>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches)g.translate(Math.sin(ms/18)*golpe*12,0);
+  fondo();
+  for(let i=0;i<tiles.length;i++)dibujarTecla(tiles[i],i===sig&&estado!=='fin',ms);
+  for(const q of chispas)circulo(q.x,q.y,q.r,'#ffe38a');
+  for(const c of copos)circulo(c.x,c.y*H,c.r,'rgba(255,255,255,.7)');
+  // progreso de la canción
+  g.fillStyle='rgba(255,255,255,.14)';g.fillRect(0,0,W,5);
+  g.fillStyle='#ffc94a';g.fillRect(0,0,W*(tiles.length?sig/tiles.length:0),5);
+  g.textAlign='center';
+  if(combo>=5&&estado==='juego'){
+    g.font='800 15px Nunito,system-ui,sans-serif';g.fillStyle='#ffe38a';
+    g.fillText('Racha '+combo+(combo>=10?' · x'+Math.min(1+Math.floor(combo/10),4):''),W/2,58);
+  }
+  for(const t of textos){
+    const grande=t.t.startsWith('¡')&&GRITOS.includes(t.t);
+    g.font=grande?'34px "Lilita One",system-ui,sans-serif':'800 20px Nunito,system-ui,sans-serif';
+    g.globalAlpha=Math.max(0,Math.min(1,t.vida*2));
+    if(grande){g.lineWidth=5;g.strokeStyle='#7a1f2b';g.strokeText(t.t,t.x,t.y)}
+    g.fillStyle=t.c;g.fillText(t.t,t.x,t.y);
+  }
+  g.globalAlpha=1;
+  requestAnimationFrame(cuadro);
+}
+
+/* ── Controles ── */
+cv.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  const r=cv.getBoundingClientRect();
+  toque(Math.min(N-1,Math.max(0,((e.clientX-r.left)/r.width*N)|0)));
+});
+addEventListener('keydown',e=>{
+  if(e.repeat)return;
+  const k=e.key.length===1?e.key.toLowerCase():e.key;
+  if(k==='p'||k==='Escape'){estado==='pausa'?empezar():pausar();return}
+  if(k.length!==1)return;
+  const i='dfjk'.indexOf(k),j='1234'.indexOf(k);
+  if(i>=0)toque(i);else if(j>=0)toque(j);
+});
+function marcarNivel(){document.querySelectorAll('#nivel button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===nivel))}
+document.querySelectorAll('#nivel button').forEach(b=>b.onclick=()=>{nivel=+b.dataset.n;marcarNivel();try{localStorage.setItem('teclas-nivel',nivel)}catch(e){}b.blur()});
+addEventListener('blur',pausar);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pausar()});
+$('jugar').onclick=()=>{empezar();$('jugar').blur()};
+$('pausa').onclick=e=>{estado==='pausa'?empezar():pausar();e.currentTarget.blur()};
+$('sonido').onclick=e=>{sonido=!sonido;e.currentTarget.textContent='♪ '+(sonido?'sí':'no');e.currentTarget.setAttribute('aria-pressed',sonido);e.currentTarget.blur()};
+marcarNivel();preparar();medir();requestAnimationFrame(cuadro);
+</script>
+</body>
+</html>
