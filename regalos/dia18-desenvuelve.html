@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#F3E6D8">
+<title>Desenvuelve el regalo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=DM+Sans:wght@400;500;700&family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..800,0..100,0..1;1,9..144,300..800,0..100,0..1&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{
+  --rojo:#E4502F;--rojo-2:#D4442A;--rojo-3:#AF3520;--rosa:#F6BDC9;--rosa-2:#EE9DB0;
+  --menta:#3E9C86;--celeste:#BDD6EF;--crema:#F5EAD4;--crema-2:#E5D1AB;--mostaza:#F2C14E;
+  --tinta:#2A2220;--papel:#FFF8EE;
+  --serif:"Fraunces","Iowan Old Style",Georgia,serif;
+  --sans:"DM Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mano:"Caveat","Bradley Hand","Segoe Print",cursive;
+}
+html,body{margin:0;height:100%;background:#F3E6D8;overflow:hidden;overscroll-behavior:none}
+body{display:grid;place-items:center;font-family:var(--sans);color:var(--tinta);-webkit-font-smoothing:antialiased}
+#juego{
+  position:relative;width:min(100vw,56.25vh);width:min(100vw,calc(100dvh * 9 / 16));aspect-ratio:9/16;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+}
+@media (min-aspect-ratio:9/16){#juego{border-radius:18px;overflow:hidden;box-shadow:0 20px 50px -20px rgba(110,25,6,.45)}}
+canvas{display:block;width:100%;height:100%}
+.redondo{
+  position:absolute;top:2.2%;width:11%;aspect-ratio:1;border:0;border-radius:50%;cursor:pointer;display:grid;place-items:center;
+  background:var(--papel);color:var(--tinta);box-shadow:inset 0 1.5px 0 #fff,0 3px 0 -1px rgba(120,28,8,.35),0 8px 14px -8px rgba(70,12,0,.5);
+}
+.redondo svg{width:46%;height:46%}
+.redondo:focus-visible{outline:3px solid var(--rojo);outline-offset:2px}
+#pausa{left:3.5%} #sonido{right:3.5%;z-index:2}
+#sonido .off{display:none} #sonido.mudo .on{display:none} #sonido.mudo .off{display:block}
+
+/* Tarjetas (inicio, pausa, fin) con el mismo papel del calendario */
+.capa{position:absolute;inset:0;display:grid;place-items:center;padding:6%;background:rgba(243,230,216,.55);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.capa.abajo{backdrop-filter:none;-webkit-backdrop-filter:none;place-items:end center;background:linear-gradient(transparent 55%,rgba(243,230,216,.7))}
+.tarjeta{
+  position:relative;width:100%;max-width:320px;padding:22px 20px 20px;border-radius:24px;text-align:center;
+  background-color:var(--papel);background-image:radial-gradient(rgba(228,80,47,.07) 1px,transparent 1.3px);background-size:9px 9px;
+  box-shadow:inset 0 1.5px 0 #fff,0 5px 0 -1px rgba(120,28,8,.28),0 22px 34px -18px rgba(70,12,0,.55);
+  animation:entra .45s cubic-bezier(.2,.9,.3,1.3);
+}
+@keyframes entra{from{transform:translateY(16px) scale(.96);opacity:0}}
+.tarjeta .sup{margin:0 0 8px;font-size:10.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--rojo)}
+.tarjeta h1{margin:0 0 10px;font-family:var(--serif);font-weight:500;font-variation-settings:"SOFT" 100,"WONK" 1;font-size:clamp(30px,9.5vw,40px);line-height:.98;letter-spacing:-.01em}
+.tarjeta h1 em{font-style:italic;font-weight:400;color:var(--rojo)}
+.tarjeta p{margin:0 auto 14px;max-width:30ch;font-size:14px;line-height:1.5;color:rgba(42,34,32,.82)}
+.tarjeta .frase{font-family:var(--mano);font-weight:700;font-size:clamp(26px,8vw,34px);line-height:1.1;color:var(--rojo);margin-bottom:12px}
+.ilus{width:96px;margin:-6px auto 6px;transform:rotate(-4deg)}
+.ilus svg{display:block;width:100%;height:auto}
+.leyenda{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:0 0 16px}
+.leyenda span{display:inline-flex;align-items:center;gap:5px;padding:4px 9px 4px 5px;border-radius:99px;background:var(--crema);font-size:11px;font-weight:700}
+.leyenda i{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;font-style:normal;font-size:11px;background:var(--papel);box-shadow:inset 0 0 0 1.5px var(--tinta)}
+.botones{display:flex;flex-direction:column;gap:8px;align-items:center}
+.btn{font:700 16px var(--sans);letter-spacing:.02em;cursor:pointer;border:0;border-radius:99px;padding:13px 30px;background:var(--rojo);color:var(--papel);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.3),0 4px 0 -1px var(--rojo-3),0 10px 16px -8px rgba(110,25,6,.6)}
+.btn:active{transform:translateY(2px)}
+.btn.sec{background:transparent;color:var(--tinta);box-shadow:inset 0 0 0 2px rgba(42,34,32,.2);padding:10px 22px;font-size:14px}
+.btn:focus-visible{outline:3px solid var(--tinta);outline-offset:3px}
+</style>
+</head>
+<body>
+<div id="juego">
+  <canvas id="lienzo" aria-label="Desenvuelve el regalo: mueve la tablita para romper el papel"></canvas>
+  <button id="pausa" class="redondo" type="button" aria-label="Pausar" hidden>
+    <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>
+  </button>
+  <button id="sonido" class="redondo" type="button" aria-label="Activar o silenciar el sonido">
+    <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+    <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>
+  </button>
+
+  <div class="capa" id="capa">
+    <div class="tarjeta" id="tarjeta">
+      <div class="ilus" id="ilus"></div>
+      <p class="sup" id="sup">Día 18</p>
+      <h1 id="titulo">Desenvuelve <em>el regalo</em></h1>
+      <p class="frase" id="frase" hidden></p>
+      <p id="texto">Rompe el papel con el cascabel para ver lo que hay dentro. Atrapa las letras que caen: forman un mensaje secreto.</p>
+      <div class="leyenda" id="leyenda">
+        <span><i>✂</i>Tijeras: corta todo</span>
+        <span><i>🔔</i>Más cascabeles</span>
+        <span><i>🎀</i>Tablita grande</span>
+        <span><i>☕</i>Más despacio</span>
+      </div>
+      <div class="botones">
+        <button class="btn" id="principal" type="button">Empezar</button>
+        <button class="btn sec" id="secundario" type="button" hidden>Empezar de cero</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* ════════════════════════════════════════════════════════════════
+   CONTENIDO DEL DÍA 18 — cambia solo esto
+   ════════════════════════════════════════════════════════════════ */
+const CONTENIDO = {
+  imagen: 'dia18-ilustracion.jpg',  // ruta o data:URL de la ilustración ('' = dibujo de prueba)
+  pie: '18 · dic · 2026',           // texto escrito a mano en la polaroid
+  frase: 'Eres mi mejor regalo',    // mensaje secreto (se arma con las letras que caen)
+  tituloFinal: '¡Lo <em>desenvolviste!</em>',
+  mensajeFinal: 'Este era el regalo escondido detrás del papel.',
+};
+const AJUSTES = {
+  vidas: 3,
+  velocidad: 285,        // velocidad inicial del cascabel (px/s)
+  velocidadMax: 430,
+  probPoder: 0.13,       // probabilidad de que un papel suelte un potenciador
+};
+
+/* ───────── Paleta del calendario ───────── */
+const C = {
+  rojo:'#E4502F', rojo2:'#D4442A', rojo3:'#AF3520', rosa:'#F6BDC9', rosa2:'#EE9DB0',
+  menta:'#3E9C86', menta2:'#2C7F6B', celeste:'#BDD6EF', celeste2:'#97BCE2',
+  crema:'#F5EAD4', crema2:'#E5D1AB', mostaza:'#F2C14E', tinta:'#2A2220', papel:'#FFF8EE', fondo:'#F3E6D8',
+};
+const SERIF = '"Fraunces", Georgia, serif', SANS = '"DM Sans", system-ui, sans-serif', MANO = '"Caveat", "Segoe Print", cursive';
+
+/* ───────── Lienzo lógico 360×640 ───────── */
+const W = 360, H = 640;
+const cv = document.getElementById('lienzo'), ctx = cv.getContext('2d');
+let esc = 1;
+function ajustar() {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
+  esc = cv.width / W;
+}
+if (window.ResizeObserver) new ResizeObserver(ajustar).observe(cv); else addEventListener('resize', ajustar);
+
+const $ = id => document.getElementById(id);
+const azar = (a, b) => a + Math.random() * (b - a);
+const elegir = a => a[Math.random() * a.length | 0];
+const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ───────── Geometría ───────── */
+const CAJA = { x: 24, y: 104, w: 312, h: 248 };
+const COLS = 9, FILAS = 8, BW = CAJA.w / COLS, BH = CAJA.h / FILAS;
+const COL_CINTA = 4, FILA_CINTA = 3;
+const LAZO = { x: 180, y: 92, w: 78, h: 38 };
+const PY = 580;                                   // altura de la tablita
+const FRASE_Y = 376;                              // primera línea de huecos
+
+/* ───────── Estado ───────── */
+let estado = 'inicio', vidas = AJUSTES.vidas, t = 0, ultimo = 0, sacudida = 0;
+let papeles = [], bolas = [], letras = [], poderes = [], confeti = [], textos = [], huecos = [], colaLetras = [];
+let lazo = null, finalT = 0, colaCinta = [], esperaCola = 0;
+const tabla = { x: W / 2, meta: W / 2, w: 84, base: 84 };
+const efectos = { tijeras: 0, grande: 0, lento: 0 };
+const teclas = {};
+
+/* ════════════════ Dibujo: utilidades ════════════════ */
+function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function corazon(g, x, y, s) { g.beginPath(); g.moveTo(x, y + s * .9); g.bezierCurveTo(x - s * 1.6, y - s * .2, x - s * .7, y - s * 1.4, x, y - s * .45); g.bezierCurveTo(x + s * .7, y - s * 1.4, x + s * 1.6, y - s * .2, x, y + s * .9); g.closePath(); }
+function brillo(g, x, y, s) { g.beginPath(); g.moveTo(x, y - s); g.quadraticCurveTo(x, y, x + s, y); g.quadraticCurveTo(x, y, x, y + s); g.quadraticCurveTo(x, y, x - s, y); g.quadraticCurveTo(x, y, x, y - s); g.closePath(); }
+function estrella(g, x, y, r) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); }
+const tinta = (g, w = 2.4) => { g.strokeStyle = C.tinta; g.lineWidth = w; g.lineJoin = g.lineCap = 'round'; };
+function lienzo(w, h, s = 2) { const c = document.createElement('canvas'); c.width = Math.ceil(w * s); c.height = Math.ceil(h * s); const g = c.getContext('2d'); g.scale(s, s); return [c, g]; }
+
+/* ════════════════ Fondo de papel (se pinta una vez) ════════════════ */
+const [FONDO, fg] = lienzo(W, H);
+function pintarFondo() {
+  fg.fillStyle = C.fondo; fg.fillRect(0, 0, W, H);
+  for (let y = 0; y < H; y += 32) for (let x = (y / 32 % 2) * 16; x < W; x += 32) {
+    fg.fillStyle = 'rgba(228,80,47,.12)'; brillo(fg, x + 8, y + 8, 5); fg.fill();
+    fg.fillStyle = 'rgba(228,80,47,.15)'; fg.beginPath(); fg.arc(x + 24, y + 24, 1.2, 0, 7); fg.fill();
+  }
+  // sombra de la caja sobre la "mesa"
+  fg.fillStyle = 'rgba(110,25,6,.16)'; rr(fg, CAJA.x + 4, CAJA.y + 10, CAJA.w, CAJA.h, 16); fg.fill();
+}
+
+/* ════════════════ Lo que hay dentro: polaroid ════════════════ */
+const [DENTRO, dg] = lienzo(CAJA.w, CAJA.h, 2.5);
+const FOTO = { x: 26, y: 13, w: 260, h: 195 };
+let imagenPropia = null;
+function pintarDentro() {
+  const w = CAJA.w, h = CAJA.h;
+  dg.clearRect(0, 0, w, h);
+  // fondo de la caja: cartón kraft con lunares
+  dg.fillStyle = C.crema2; rr(dg, 0, 0, w, h, 14); dg.fill();
+  dg.fillStyle = 'rgba(175,53,32,.14)';
+  for (let y = 6; y < h; y += 14) for (let x = (y / 14 % 2) * 7 + 4; x < w; x += 14) { dg.beginPath(); dg.arc(x, y, 1.6, 0, 7); dg.fill(); }
+  // polaroid
+  dg.save(); dg.translate(w / 2, h / 2 + 2); dg.rotate(-.03); dg.translate(-w / 2, -h / 2);
+  dg.fillStyle = 'rgba(70,12,0,.25)'; rr(dg, 16 + 3, 3 + 6, 280, 242, 6); dg.fill();
+  dg.fillStyle = '#fffdf8'; rr(dg, 16, 3, 280, 242, 6); dg.fill();
+  dg.save(); rr(dg, FOTO.x, FOTO.y, FOTO.w, FOTO.h, 3); dg.clip();
+  if (imagenPropia) {
+    const s = Math.max(FOTO.w / imagenPropia.width, FOTO.h / imagenPropia.height);
+    dg.drawImage(imagenPropia, FOTO.x + (FOTO.w - imagenPropia.width * s) / 2, FOTO.y + (FOTO.h - imagenPropia.height * s) / 2, imagenPropia.width * s, imagenPropia.height * s);
+  } else dibujoDePrueba(dg, FOTO.x, FOTO.y, FOTO.w, FOTO.h);
+  dg.restore();
+  dg.fillStyle = C.tinta; dg.font = `700 22px ${MANO}`; dg.textAlign = 'center'; dg.textBaseline = 'middle';
+  dg.fillText(CONTENIDO.pie, w / 2, 227, 240);
+  // cinta adhesiva
+  dg.fillStyle = 'rgba(246,189,201,.85)'; dg.save(); dg.translate(w / 2, 4); dg.rotate(.06); dg.fillRect(-30, -9, 60, 18); dg.restore();
+  dg.restore();
+}
+/* Ilustración de prueba: dos tazas kawaii brindando (se reemplaza con CONTENIDO.imagen) */
+function dibujoDePrueba(g, x, y, w, h) {
+  g.fillStyle = C.rosa; g.fillRect(x, y, w, h);
+  g.fillStyle = 'rgba(255,255,255,.35)';
+  for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(x + 14 + i * 25, y + 20 + (i % 3) * 9, 2.2, 0, 7); g.fill(); }
+  g.fillStyle = C.rosa2; g.fillRect(x, y + h - 34, w, 34);
+  g.save(); g.translate(x, y);
+  const taza = (cx, ang, cuerpo, gorro) => {
+    g.save(); g.translate(cx, 118); g.rotate(ang); tinta(g, 3);
+    g.beginPath(); g.moveTo(30, -26); g.lineTo(36, -26); g.arc(36, -14, 12, -Math.PI / 2, Math.PI / 2); g.lineTo(30, -2); g.stroke();
+    g.fillStyle = cuerpo; g.beginPath(); g.moveTo(-32, -40); g.lineTo(32, -40); g.lineTo(32, -4); g.quadraticCurveTo(32, 18, 10, 18); g.lineTo(-10, 18); g.quadraticCurveTo(-32, 18, -32, -4); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#8a4b2f'; g.beginPath(); g.ellipse(0, -40, 32, 6, 0, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = C.papel; [[-14, -46], [0, -50], [14, -46]].forEach(([a, b]) => { g.beginPath(); g.arc(a, b, 7, 0, 7); g.fill(); g.stroke(); });
+    g.beginPath(); g.moveTo(-14, -14); g.quadraticCurveTo(-10, -19, -6, -14); g.moveTo(6, -14); g.quadraticCurveTo(10, -19, 14, -14); g.moveTo(-5, -5); g.quadraticCurveTo(0, 0, 5, -5); g.stroke();
+    g.fillStyle = C.rosa2; g.beginPath(); g.ellipse(-19, -7, 5, 3, 0, 0, 7); g.ellipse(19, -7, 5, 3, 0, 0, 7); g.fill();
+    if (gorro) { g.fillStyle = C.rojo; g.beginPath(); g.moveTo(-18, -54); g.quadraticCurveTo(0, -84, 22, -70); g.lineTo(16, -54); g.closePath(); g.fill(); g.stroke(); g.fillStyle = C.papel; g.beginPath(); g.arc(23, -71, 5, 0, 7); g.fill(); g.stroke(); }
+    g.restore();
+  };
+  taza(70, .16, C.papel, true);
+  taza(152, -.16, C.celeste, false);
+  g.fillStyle = C.rojo; tinta(g, 2.4); corazon(g, 111, 38, 11); g.fill(); g.stroke();
+  g.fillStyle = C.papel; corazon(g, 136, 22, 6); g.fill(); g.stroke();
+  g.fillStyle = C.mostaza; brillo(g, 82, 28, 8); g.fill(); g.stroke(); brillo(g, 180, 40, 6); g.fill(); g.stroke();
+  g.restore();
+}
+
+/* ════════════════ Papel de regalo: una sola hoja continua ════════════════ */
+const ORO = '#F2C14E', ORO2 = '#D9A531', ORO3 = '#B8862A';
+const [HOJA, hg] = lienzo(CAJA.w, CAJA.h, 3);
+function pintarHoja() {
+  const w = CAJA.w, h = CAJA.h;
+  hg.fillStyle = C.rojo; hg.fillRect(0, 0, w, h);
+  // estampado: lunares crema y estrellitas doradas en diagonal
+  for (let y = 0, fila = 0; y < h + 20; y += 20, fila++) for (let x = (fila % 2) * 15; x < w + 20; x += 30) {
+    hg.fillStyle = 'rgba(255,248,238,.9)'; hg.beginPath(); hg.arc(x, y, 2.3, 0, 7); hg.fill();
+    hg.fillStyle = ORO; estrella(hg, x + 15, y + 10, 4.2); hg.fill();
+  }
+  // cinta dorada (columna y fila centrales)
+  const cx = COL_CINTA * BW, cy = FILA_CINTA * BH;
+  for (const [x, y, ww, hh, vert] of [[cx, 0, BW, h, true], [0, cy, w, BH, false]]) {
+    hg.fillStyle = ORO; hg.fillRect(x, y, ww, hh);
+    hg.fillStyle = ORO2; if (vert) { hg.fillRect(x, y, 3, hh); hg.fillRect(x + ww - 3, y, 3, hh); } else { hg.fillRect(x, y, ww, 3); hg.fillRect(x, y + hh - 3, ww, 3); }
+    hg.fillStyle = 'rgba(255,248,238,.55)'; if (vert) hg.fillRect(x + ww / 2 - 1, y, 2, hh); else hg.fillRect(x, y + hh / 2 - 1, ww, 2);
+  }
+}
+pintarHoja();
+function dibujarPapel(g, p) {
+  const sx = (p.x - CAJA.x) * 3, sy = (p.y - CAJA.y) * 3;
+  g.drawImage(HOJA, sx, sy, BW * 3, BH * 3, -BW / 2, -BH / 2, BW, BH);
+  // costuras finas entre trozos, para que se note cada bloque
+  g.strokeStyle = p.cinta ? 'rgba(120,70,10,.35)' : 'rgba(110,25,6,.4)'; g.lineWidth = 1;
+  g.strokeRect(-BW / 2 + .5, -BH / 2 + .5, BW - 1, BH - 1);
+  g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(-BW / 2 + 1, -BH / 2 + 1, BW - 2, 1.2);
+  if (p.cinta && p.vida < 2) {
+    g.strokeStyle = 'rgba(42,34,32,.6)'; g.lineWidth = 1.4; g.beginPath();
+    g.moveTo(-BW * .3, -BH / 2); g.lineTo(-BW * .05, -BH * .05); g.lineTo(-BW * .15, BH * .2); g.lineTo(BW * .1, BH / 2); g.moveTo(-BW * .05, -BH * .05); g.lineTo(BW * .3, -BH * .2); g.stroke();
+  }
+}
+
+/* ════════════════ Audio ════════════════ */
+let audio = null, sonido = true, ruido = null;
+try { sonido = localStorage.getItem('dia18-sonido') !== '0'; } catch (e) {}
+function iniciarAudio() {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
+    if (!ruido) { ruido = audio.createBuffer(1, audio.sampleRate * .3, audio.sampleRate); const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  } catch (e) {}
+}
+function tono(f, dur = .12, tipo = 'sine', vol = .1, retardo = 0) {
+  if (!sonido || !audio) return;
+  const t0 = audio.currentTime + retardo, o = audio.createOscillator(), v = audio.createGain();
+  o.type = tipo; o.frequency.value = f; v.gain.setValueAtTime(vol, t0); v.gain.exponentialRampToValueAtTime(.0008, t0 + dur);
+  o.connect(v).connect(audio.destination); o.start(t0); o.stop(t0 + dur + .02);
+}
+function rasgar(vol = .22) {           // papel rasgándose
+  if (!sonido || !audio || !ruido) return;
+  const s = audio.createBufferSource(), f = audio.createBiquadFilter(), v = audio.createGain(), t0 = audio.currentTime;
+  s.buffer = ruido; s.playbackRate.value = azar(.8, 1.3); f.type = 'bandpass'; f.frequency.value = azar(1800, 3200); f.Q.value = .8;
+  v.gain.setValueAtTime(vol, t0); v.gain.exponentialRampToValueAtTime(.001, t0 + .13);
+  s.connect(f).connect(v).connect(audio.destination); s.start(t0); s.stop(t0 + .15);
+}
+const cascabel = () => { tono(1568, .18, 'sine', .07); tono(2350, .12, 'sine', .04); };
+const NOTAS = [523, 587, 659, 784, 880, 1047, 1175, 1319];
+
+/* ════════════════ Partida ════════════════ */
+function crearPapeles() {
+  papeles = [];
+  for (let f = 0; f < FILAS; f++) for (let c = 0; c < COLS; c++) {
+    const cinta = c === COL_CINTA || f === FILA_CINTA;
+    papeles.push({ x: CAJA.x + c * BW, y: CAJA.y + f * BH, c, f, cinta, vida: cinta ? 2 : 1, vivo: true, letra: null, golpe: 0 });
+  }
+}
+function crearFrase() {
+  const texto = CONTENIDO.frase.toUpperCase();
+  const palabras = texto.split(/\s+/).filter(Boolean);
+  // tamaño de hueco según lo larga que sea la frase
+  let s = 22;
+  const anchoPal = p => p.length * s + (p.length - 1) * 3;
+  let lineas;
+  for (; s >= 14; s -= 1) {
+    lineas = [[]]; let ancho = 0;
+    for (const p of palabras) {
+      const a = anchoPal(p);
+      if (lineas.at(-1).length && ancho + 12 + a > 316) { lineas.push([]); ancho = 0; }
+      ancho += (lineas.at(-1).length ? 12 : 0) + a; lineas.at(-1).push(p);
+    }
+    if (lineas.length <= 2) break;
+  }
+  huecos = [];
+  lineas.forEach((ps, li) => {
+    const total = ps.reduce((a, p) => a + anchoPal(p), 0) + (ps.length - 1) * 12;
+    let x = W / 2 - total / 2;
+    ps.forEach(p => { for (const ch of p) { huecos.push({ ch, x: x + s / 2, y: FRASE_Y + li * (s + 16), s, lleno: false, brinco: 0 }); x += s + 3; } x += 9; });
+  });
+  // repartir letras (las que no sean letras/números se muestran desde el principio)
+  const normales = papeles.filter(p => !p.cinta).sort(() => Math.random() - .5);
+  colaLetras = [];
+  huecos.forEach((h, i) => {
+    if (!/[A-ZÁÉÍÓÚÜÑ0-9]/.test(h.ch)) { h.lleno = true; return; }
+    const p = normales.pop(); if (p) p.letra = i; else colaLetras.push(i);
+  });
+}
+function nuevaBola(pegada = true, x = tabla.x, y = PY - 9, ang = 0) {
+  const b = { x, y, vx: 0, vy: 0, r: 7.5, pegada, vel: AJUSTES.velocidad, rastro: [] };
+  if (!pegada) { b.vx = Math.sin(ang) * b.vel; b.vy = -Math.cos(ang) * b.vel; }
+  bolas.push(b); return b;
+}
+function reiniciar() {
+  vidas = AJUSTES.vidas; t = 0; letras = []; poderes = []; confeti = []; textos = []; bolas = []; colaCinta = [];
+  lazo = { vida: 3, golpe: 0, vivo: true };
+  for (const k in efectos) efectos[k] = 0;
+  tabla.x = tabla.meta = W / 2; tabla.w = tabla.base;
+  crearPapeles(); crearFrase(); nuevaBola();
+}
+function lanzar() {
+  for (const b of bolas) if (b.pegada) { b.pegada = false; const a = azar(-.45, .45); b.vx = Math.sin(a) * b.vel; b.vy = -Math.cos(a) * b.vel; cascabel(); }
+}
+const vivos = () => papeles.filter(p => p.vivo).length;
+const pendientes = () => huecos.filter(h => !h.lleno).length;
+const avance = () => { const tot = papeles.length + 1 + huecos.length, hecho = papeles.length - vivos() + (lazo && !lazo.vivo ? 1 : 0) + huecos.filter(h => h.lleno).length; return Math.round(hecho / tot * 100); };
+
+function flotar(x, y, txt, color = C.tinta) { textos.push({ x, y, txt, color, vida: 1 }); }
+function chispas(x, y, n, colores, fuerza = 120) {
+  for (let i = 0; i < n; i++) confeti.push({ x, y, vx: azar(-fuerza, fuerza), vy: azar(-fuerza * 1.2, fuerza * .3), rot: azar(0, 6), vr: azar(-10, 10), w: azar(4, 8), h: azar(3, 5), c: elegir(colores), vida: azar(.9, 1.6) });
+}
+
+function romper(p, auto = false) {
+  p.vida--; p.golpe = .18;
+  if (p.vida > 0) { tono(330, .08, 'triangle', .08); rasgar(.12); return; }
+  p.vivo = false; rasgar(); if (!auto) tono(elegir(NOTAS), .1, 'triangle', .05);
+  const col = p.cinta ? [ORO, ORO2, C.papel] : [C.rojo, C.rojo2, C.papel, ORO];
+  chispas(p.x + BW / 2, p.y + BH / 2, auto ? 6 : 10, col);
+  if (p.letra !== null) letras.push({ i: p.letra, x: p.x + BW / 2, y: p.y + BH / 2, vy: 40, rot: azar(-.3, .3) });
+  else if (!p.cinta && Math.random() < AJUSTES.probPoder) soltarPoder(p.x + BW / 2, p.y + BH / 2);
+  for (const b of bolas) b.vel = Math.min(b.vel + 1.6, AJUSTES.velocidadMax);
+}
+function golpearLazo() {
+  lazo.vida--; lazo.golpe = .25; sacudida = .15;
+  if (lazo.vida > 0) { tono(392, .12, 'triangle', .1); tono(523, .12, 'triangle', .06, .05); flotar(LAZO.x, LAZO.y - 26, lazo.vida === 2 ? '¡Ya casi!' : '¡Uno más!', C.rojo); return; }
+  lazo.vivo = false; sacudida = .3;
+  [784, 880, 988, 1175, 1319, 1568].forEach((f, i) => tono(f, .22, 'triangle', .07, i * .06));
+  chispas(LAZO.x, LAZO.y, 34, [ORO, C.rojo, C.papel, ORO2], 180);
+  flotar(LAZO.x, LAZO.y + 30, '¡Se desató la cinta!', C.rojo);
+  // la cinta se desenrolla desde el centro
+  colaCinta = papeles.filter(p => p.vivo && p.cinta).sort((a, b) => (Math.abs(a.c - COL_CINTA) + Math.abs(a.f - FILA_CINTA)) - (Math.abs(b.c - COL_CINTA) + Math.abs(b.f - FILA_CINTA)));
+  esperaCola = .25;
+}
+
+const PODERES = {
+  tijeras: { color: C.celeste, txt: '¡Tijeras!' },
+  cascabeles: { color: C.mostaza, txt: '¡Más cascabeles!' },
+  grande: { color: C.rosa, txt: '¡Tablita grande!' },
+  lento: { color: C.crema, txt: 'Chocolate caliente' },
+  vida: { color: C.rojo, txt: '+1 vida' },
+};
+function soltarPoder(x, y) {
+  const tipo = vidas < AJUSTES.vidas && Math.random() < .18 ? 'vida' : elegir(['tijeras', 'cascabeles', 'grande', 'lento']);
+  poderes.push({ tipo, x, y, vy: 95, rot: 0 });
+}
+function tomarPoder(p) {
+  [660, 880, 1320].forEach((f, i) => tono(f, .14, 'triangle', .07, i * .05));
+  flotar(p.x, PY - 30, PODERES[p.tipo].txt, C.tinta);
+  if (p.tipo === 'tijeras') efectos.tijeras = 7;
+  else if (p.tipo === 'grande') efectos.grande = 12;
+  else if (p.tipo === 'lento') efectos.lento = 9;
+  else if (p.tipo === 'vida') vidas = Math.min(vidas + 1, 5);
+  else if (p.tipo === 'cascabeles') {
+    const base = bolas.find(b => !b.pegada) || bolas[0];
+    if (base) for (const a of [-.5, .5]) nuevaBola(false, base.x, base.y, Math.atan2(base.vx, -base.vy) + a);
+  }
+}
+function atraparLetra(l) {
+  const h = huecos[l.i]; h.lleno = true; h.brinco = 1;
+  const n = huecos.filter(x => x.lleno && /[A-ZÁÉÍÓÚÜÑ0-9]/.test(x.ch)).length;
+  tono(NOTAS[n % NOTAS.length], .16, 'sine', .09); tono(NOTAS[n % NOTAS.length] * 1.5, .16, 'sine', .04, .04);
+  chispas(h.x, h.y, 8, [C.mostaza, C.rojo, C.papel], 70);
+}
+function perderLetra(l) {
+  // vuelve a esconderse en otro papel, o cae otra vez desde arriba
+  const libres = papeles.filter(p => p.vivo && !p.cinta && p.letra === null);
+  if (libres.length) elegir(libres).letra = l.i; else colaLetras.push(l.i);
+  flotar(W / 2, PY - 60, 'La letra volvió al regalo', 'rgba(42,34,32,.7)');
+}
+
+/* ════════════════ Actualizar ════════════════ */
+function actualizar(dt) {
+  t += dt; sacudida = Math.max(0, sacudida - dt);
+  for (const k in efectos) efectos[k] = Math.max(0, efectos[k] - dt);
+  tabla.w += ((efectos.grande ? 128 : tabla.base) - tabla.w) * Math.min(1, dt * 8);
+  const dir = (teclas.ArrowRight || teclas.d ? 1 : 0) - (teclas.ArrowLeft || teclas.a ? 1 : 0);
+  if (dir) tabla.meta += dir * 500 * dt;
+  tabla.meta = limitar(tabla.meta, tabla.w / 2 + 4, W - tabla.w / 2 - 4);
+  tabla.x += (tabla.meta - tabla.x) * Math.min(1, dt * 22);
+  if (lazo.golpe > 0) lazo.golpe -= dt;
+  for (const p of papeles) if (p.golpe > 0) p.golpe -= dt;
+
+  // cinta desenrollándose
+  if (colaCinta.length) { esperaCola -= dt; while (esperaCola <= 0 && colaCinta.length) { const p = colaCinta.shift(); if (p.vivo) { p.vida = 1; romper(p, true); } esperaCola += .055; } }
+  // letras que faltan cuando ya no queda papel
+  if (colaLetras.length && !papeles.some(p => p.vivo && !p.cinta)) {
+    esperaCola -= dt;
+    if (esperaCola <= 0 && !letras.length) { letras.push({ i: colaLetras.shift(), x: azar(60, 300), y: CAJA.y + CAJA.h / 2, vy: 20, rot: 0 }); esperaCola = .6; }
+  }
+
+  // bolas
+  const factor = efectos.lento ? .68 : 1;
+  for (const b of bolas) {
+    if (b.pegada) { b.x = tabla.x; b.y = PY - b.r - 1; continue; }
+    b.rastro.push(b.x, b.y); if (b.rastro.length > 12) b.rastro.splice(0, 2);
+    const sp = Math.hypot(b.vx, b.vy) || 1; b.vx *= b.vel / sp; b.vy *= b.vel / sp;
+    const pasos = Math.ceil(b.vel * factor * dt / 3);
+    for (let s = 0; s < pasos && !b.fuera; s++) {
+      b.x += b.vx * factor * dt / pasos; b.y += b.vy * factor * dt / pasos;
+      if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx); }
+      if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx); }
+      if (b.y < 56 + b.r) { b.y = 56 + b.r; b.vy = Math.abs(b.vy); }
+      // tablita
+      if (b.vy > 0 && b.y + b.r >= PY && b.y < PY + 16 && Math.abs(b.x - tabla.x) < tabla.w / 2 + b.r) {
+        const off = limitar((b.x - tabla.x) / (tabla.w / 2), -1, 1), a = off * 1.05;
+        b.vx = Math.sin(a) * b.vel; b.vy = -Math.cos(a) * b.vel; b.y = PY - b.r; cascabel();
+      }
+      // lazo
+      if (lazo.vivo && Math.abs(b.x - LAZO.x) < LAZO.w / 2 + b.r && Math.abs(b.y - LAZO.y) < LAZO.h / 2 + b.r && !b.enLazo) {
+        b.enLazo = true;
+        if (Math.abs(b.x - LAZO.x) / (LAZO.w / 2) > Math.abs(b.y - LAZO.y) / (LAZO.h / 2)) b.vx = b.x < LAZO.x ? -Math.abs(b.vx) : Math.abs(b.vx);
+        else b.vy = b.y < LAZO.y ? -Math.abs(b.vy) : Math.abs(b.vy);
+        golpearLazo();
+      } else if (!(Math.abs(b.x - LAZO.x) < LAZO.w / 2 + b.r && Math.abs(b.y - LAZO.y) < LAZO.h / 2 + b.r)) b.enLazo = false;
+      // papeles
+      for (const p of papeles) {
+        if (!p.vivo) continue;
+        const cx = limitar(b.x, p.x, p.x + BW), cy = limitar(b.y, p.y, p.y + BH), dx = b.x - cx, dy = b.y - cy;
+        if (dx * dx + dy * dy > b.r * b.r) continue;
+        if (efectos.tijeras) { p.vida = 1; romper(p); continue; }
+        const penX = Math.min(b.x + b.r - p.x, p.x + BW - (b.x - b.r)), penY = Math.min(b.y + b.r - p.y, p.y + BH - (b.y - b.r));
+        if (penX < penY) b.vx = b.x < p.x + BW / 2 ? -Math.abs(b.vx) : Math.abs(b.vx);
+        else b.vy = b.y < p.y + BH / 2 ? -Math.abs(b.vy) : Math.abs(b.vy);
+        romper(p); break;
+      }
+      if (b.y > H + 20) b.fuera = true;
+    }
+  }
+  const antes = bolas.length; bolas = bolas.filter(b => !b.fuera);
+  if (antes && !bolas.length) {
+    vidas--; sacudida = .35; tono(220, .25, 'triangle', .1); tono(147, .35, 'triangle', .1, .12);
+    navigator.vibrate && navigator.vibrate(100);
+    efectos.tijeras = efectos.grande = efectos.lento = 0;
+    if (vidas <= 0) return perder();
+    nuevaBola();
+  }
+
+  // letras cayendo
+  for (const l of letras) {
+    l.vy = Math.min(l.vy + 160 * dt, 150); l.y += l.vy * dt; l.rot = Math.sin(t * 4 + l.i) * .25;
+    if (l.y > PY - 14 && l.y < PY + 18 && Math.abs(l.x - tabla.x) < tabla.w / 2 + 12) { l.fuera = true; atraparLetra(l); }
+    else if (l.y > H + 20) { l.fuera = true; perderLetra(l); }
+  }
+  letras = letras.filter(l => !l.fuera);
+  for (const p of poderes) {
+    p.y += p.vy * dt; p.rot = Math.sin(t * 5) * .2;
+    if (p.y > PY - 14 && p.y < PY + 18 && Math.abs(p.x - tabla.x) < tabla.w / 2 + 12) { p.fuera = true; tomarPoder(p); }
+    else if (p.y > H + 20) p.fuera = true;
+  }
+  poderes = poderes.filter(p => !p.fuera);
+  for (const h of huecos) h.brinco = Math.max(0, h.brinco - dt * 2.5);
+
+  if (!vivos() && !lazo.vivo && !pendientes() && !letras.length) ganar();
+  else if (!vivos() && lazo.vivo && !colaCinta.length) { /* solo queda el lazo: lo dejamos para el final */ }
+}
+
+/* ════════════════ Dibujar ════════════════ */
+function dibujarLazo(g, golpe, vida) {
+  const s = 1 + (golpe > 0 ? Math.sin(golpe * 40) * .06 : 0);
+  g.save(); g.translate(LAZO.x, LAZO.y); g.scale(s, s); tinta(g, 2.6);
+  g.fillStyle = ORO;
+  for (const lado of [-1, 1]) {
+    g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(lado * 18, -26, lado * 44, -20, lado * 38, 0); g.bezierCurveTo(lado * 44, 16, lado * 18, 14, 0, 0); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(lado * 4, 6); g.lineTo(lado * 16, 24); g.lineTo(lado * 10, 22); g.lineTo(lado * 8, 28); g.lineTo(lado * 2, 8); g.fill(); g.stroke();
+  }
+  g.strokeStyle = ORO3; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(-10, -4); g.quadraticCurveTo(-24, -12, -30, -4); g.moveTo(10, -4); g.quadraticCurveTo(24, -12, 30, -4); g.stroke();
+  tinta(g, 2.6); g.fillStyle = ORO2; rr(g, -9, -9, 18, 18, 6); g.fill(); g.stroke();
+  // carita
+  g.lineWidth = 1.8; g.beginPath(); g.moveTo(-5, -1); g.quadraticCurveTo(-3.5, -3.5, -2, -1); g.moveTo(2, -1); g.quadraticCurveTo(3.5, -3.5, 5, -1); g.stroke();
+  g.beginPath(); g.moveTo(-2, 3); g.quadraticCurveTo(0, 5, 2, 3); g.stroke();
+  // grietas según golpes
+  if (vida < 3) { g.strokeStyle = 'rgba(42,34,32,.6)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-30, -6); g.lineTo(-22, 2); g.lineTo(-26, 8); if (vida < 2) { g.moveTo(26, -10); g.lineTo(20, 0); g.lineTo(28, 6); } g.stroke(); }
+  g.restore();
+}
+function dibujarTabla(g) {
+  const w = tabla.w, x = tabla.x - w / 2, y = PY, h = 15;
+  g.save();
+  g.fillStyle = 'rgba(110,25,6,.18)'; rr(g, x + 2, y + 5, w, h, 7.5); g.fill();
+  rr(g, x, y, w, h, 7.5); g.save(); g.clip();
+  g.fillStyle = C.papel; g.fillRect(x, y, w, h);
+  g.fillStyle = C.rojo; for (let i = -h; i < w + h; i += 14) { g.beginPath(); g.moveTo(x + i, y + h); g.lineTo(x + i + 7, y + h); g.lineTo(x + i + 7 + h, y); g.lineTo(x + i + h, y); g.fill(); }
+  g.restore();
+  tinta(g, 2.4); rr(g, x, y, w, h, 7.5); g.stroke();
+  // carita en el centro
+  g.fillStyle = C.papel; rr(g, tabla.x - 13, y + 1.5, 26, h - 3, 5); g.fill();
+  g.lineWidth = 1.7; g.beginPath(); g.moveTo(tabla.x - 7, y + 7.5); g.quadraticCurveTo(tabla.x - 5, y + 5, tabla.x - 3, y + 7.5); g.moveTo(tabla.x + 3, y + 7.5); g.quadraticCurveTo(tabla.x + 5, y + 5, tabla.x + 7, y + 7.5); g.stroke();
+  g.fillStyle = C.rosa2; g.beginPath(); g.ellipse(tabla.x - 9.5, y + 10, 2.4, 1.4, 0, 0, 7); g.ellipse(tabla.x + 9.5, y + 10, 2.4, 1.4, 0, 0, 7); g.fill();
+  g.restore();
+}
+function dibujarBola(g, b) {
+  for (let i = 0; i < b.rastro.length; i += 2) { g.globalAlpha = i / b.rastro.length * .25; g.fillStyle = efectos.tijeras ? C.celeste2 : C.mostaza; g.beginPath(); g.arc(b.rastro[i], b.rastro[i + 1], b.r * (.4 + i / b.rastro.length * .5), 0, 7); g.fill(); }
+  g.globalAlpha = 1;
+  tinta(g, 2.2);
+  g.fillStyle = efectos.tijeras ? C.celeste : C.mostaza; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(b.x - b.r * .55, b.y + 2); g.lineTo(b.x + b.r * .55, b.y + 2); g.stroke();
+  g.fillStyle = C.tinta; g.beginPath(); g.arc(b.x, b.y + 4, 1.4, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(b.x - 2.5, b.y - 3, 1.8, 0, 7); g.fill();
+  if (efectos.tijeras) { g.strokeStyle = C.tinta; g.lineWidth = 1.3; g.beginPath(); g.arc(b.x, b.y, b.r + 4 + Math.sin(t * 20), 0, 7); g.stroke(); }
+}
+function dibujarEtiqueta(g, x, y, rot, ch) {
+  g.save(); g.translate(x, y); g.rotate(rot); tinta(g, 2.2);
+  g.fillStyle = C.papel; g.beginPath(); g.moveTo(-12, -11); g.lineTo(8, -11); g.lineTo(14, 0); g.lineTo(8, 11); g.lineTo(-12, 11); g.closePath(); g.fill(); g.stroke();
+  g.beginPath(); g.arc(8, 0, 1.8, 0, 7); g.stroke();
+  g.fillStyle = C.rojo; g.font = `600 16px ${SERIF}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, -3, 1);
+  g.restore();
+}
+function icono(g, tipo, x, y, rot) {
+  g.save(); g.translate(x, y); g.rotate(rot); tinta(g, 2);
+  g.fillStyle = PODERES[tipo].color; g.beginPath(); g.arc(0, 0, 12, 0, 7); g.fill(); g.stroke();
+  g.lineWidth = 1.8;
+  if (tipo === 'tijeras') { g.beginPath(); g.arc(-4, 4, 3, 0, 7); g.arc(4, 4, 3, 0, 7); g.stroke(); g.beginPath(); g.moveTo(-2.5, 1.5); g.lineTo(4, -7); g.moveTo(2.5, 1.5); g.lineTo(-4, -7); g.stroke(); }
+  else if (tipo === 'cascabeles') { g.fillStyle = C.papel; [[-4, 2], [4, 2], [0, -4]].forEach(([a, b]) => { g.beginPath(); g.arc(a, b, 3.6, 0, 7); g.fill(); g.stroke(); }); }
+  else if (tipo === 'grande') { g.fillStyle = C.rojo; for (const l of [-1, 1]) { g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * 9, -8, l * 8, 2); g.closePath(); g.fill(); g.stroke(); } g.beginPath(); g.arc(0, 0, 2, 0, 7); g.fill(); g.stroke(); }
+  else if (tipo === 'lento') { g.fillStyle = C.papel; g.beginPath(); g.moveTo(-6, -4); g.lineTo(5, -4); g.lineTo(4, 6); g.lineTo(-5, 6); g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.arc(6, 1, 2.6, -1.4, 1.4); g.stroke(); g.beginPath(); g.moveTo(-2, -7); g.quadraticCurveTo(0, -9, -1, -11); g.stroke(); }
+  else if (tipo === 'vida') { g.fillStyle = C.papel; corazon(g, 0, 0, 5.2); g.fill(); g.stroke(); }
+  g.restore();
+}
+function dibujarHUD(g) {
+  // vidas como corazoncitos + avance
+  const n = Math.max(vidas, 0), x0 = W / 2 - (n * 18) / 2 + 9;
+  tinta(g, 1.8);
+  for (let i = 0; i < n; i++) { g.fillStyle = C.rojo; corazon(g, x0 + i * 18, 26, 5.5); g.fill(); g.stroke(); }
+  g.fillStyle = 'rgba(42,34,32,.7)'; g.font = `700 9.5px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(`DÍA 18 · ${avance()}% DESENVUELTO`, W / 2, 46);
+  // efectos activos
+  let ex = 20;
+  for (const [k, tipo] of [['tijeras', 'tijeras'], ['grande', 'grande'], ['lento', 'lento']]) {
+    if (!efectos[k]) continue;
+    icono(g, tipo, ex + 4, PY + 42, 0);
+    g.fillStyle = 'rgba(42,34,32,.18)'; rr(g, ex + 20, PY + 39, 30, 6, 3); g.fill();
+    g.fillStyle = C.tinta; rr(g, ex + 20, PY + 39, 30 * efectos[k] / ({ tijeras: 7, grande: 12, lento: 9 })[k], 6, 3); g.fill();
+    ex += 62;
+  }
+}
+function dibujarFrase(g) {
+  for (const h of huecos) {
+    if (h.ch === '' ) continue;
+    const y = h.y - h.brinco * 8;
+    if (h.lleno) {
+      g.fillStyle = C.tinta; g.font = `600 ${h.s * .95}px ${SERIF}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      g.fillText(h.ch, h.x, y + h.s * .35);
+    }
+    g.fillStyle = h.lleno ? C.rojo : 'rgba(42,34,32,.35)'; rr(g, h.x - h.s / 2, h.y + h.s * .5, h.s, 2.6, 1.3); g.fill();
+  }
+}
+function dibujarFinal(g, k) {
+  // la frase escrita a mano aparece de izquierda a derecha
+  const txt = CONTENIDO.frase;
+  g.save();
+  g.font = `700 ${txt.length > 22 ? 30 : 36}px ${MANO}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const ancho = Math.min(g.measureText(txt).width, 320);
+  g.beginPath(); g.rect(W / 2 - ancho / 2 - 10, FRASE_Y - 30, (ancho + 20) * limitar((k - .6) / 1.2, 0, 1), 80); g.clip();
+  g.fillStyle = C.rojo; g.fillText(txt, W / 2, FRASE_Y + 8, 320);
+  g.restore();
+}
+
+function cuadro(ms) {
+  const dt = Math.min((ms - ultimo) / 1000 || 0, .033); ultimo = ms;
+  if (estado === 'juego') actualizar(dt);
+  if (estado === 'final') finalT += dt;
+  const g = ctx;
+  g.setTransform(esc, 0, 0, esc, 0, 0);
+  if (sacudida > 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches) g.translate(Math.sin(ms / 16) * sacudida * 10, 0);
+  g.drawImage(FONDO, 0, 0, W, H);
+
+  // regalo: lo de dentro + papeles
+  const k = estado === 'final' ? finalT : 0;
+  if (estado === 'final') {
+    const e = 1 + Math.min(k / .8, 1) * .05;
+    g.save(); g.translate(CAJA.x + CAJA.w / 2, CAJA.y + CAJA.h / 2); g.scale(e, e); g.rotate(Math.min(k / .8, 1) * .03);
+    g.drawImage(DENTRO, -CAJA.w / 2, -CAJA.h / 2, CAJA.w, CAJA.h); g.restore();
+  } else {
+    g.save(); rr(g, CAJA.x, CAJA.y, CAJA.w, CAJA.h, 14); g.clip();
+    g.drawImage(DENTRO, CAJA.x, CAJA.y, CAJA.w, CAJA.h);
+    for (const p of papeles) {
+      if (!p.vivo) continue;
+      const s = p.golpe > 0 ? 1 + Math.sin(p.golpe * 50) * .05 : 1;
+      g.save(); g.translate(p.x + BW / 2, p.y + BH / 2); g.scale(s, s);
+      dibujarPapel(g, p);
+      if (p.letra !== null) { g.fillStyle = 'rgba(255,248,238,.9)'; tinta(g, 1.2); g.beginPath(); g.moveTo(BW / 2 - 12, -BH / 2 + 4); g.lineTo(BW / 2 - 4, -BH / 2 + 4); g.lineTo(BW / 2 - 4, -BH / 2 + 12); g.closePath(); g.fill(); g.stroke(); }
+      g.restore();
+    }
+    g.restore();
+    tinta(g, 2.6); rr(g, CAJA.x, CAJA.y, CAJA.w, CAJA.h, 14); g.stroke();
+    if (lazo && lazo.vivo) dibujarLazo(g, lazo.golpe, lazo.vida);
+    else if (!lazo) dibujarLazo(g, 0, 3);
+  }
+
+  if (estado === 'final') dibujarFinal(g, k); else dibujarFrase(g);
+  if (estado !== 'final' && estado !== 'inicio') {
+    for (const p of poderes) icono(g, p.tipo, p.x, p.y, p.rot);
+    for (const l of letras) dibujarEtiqueta(g, l.x, l.y, l.rot, huecos[l.i].ch);
+    dibujarTabla(g);
+    for (const b of bolas) dibujarBola(g, b);
+    if (estado === 'juego' && bolas.some(b => b.pegada)) {
+      g.fillStyle = 'rgba(42,34,32,.75)'; g.font = `500 italic 17px ${SERIF}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('Toca para lanzar el cascabel', W / 2, PY - 52);
+    }
+    dibujarHUD(g);
+  }
+  // confeti y textos flotantes
+  const mover = estado === 'juego' || estado === 'final';
+  for (const c of confeti) {
+    if (mover) { c.vida -= dt; c.vy += 260 * dt; c.vx *= .985; c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vr * dt; }
+    g.save(); g.globalAlpha = limitar(c.vida * 1.4, 0, 1); g.translate(c.x, c.y); g.rotate(c.rot); g.fillStyle = c.c; g.fillRect(-c.w / 2, -c.h / 2, c.w, c.h * Math.abs(Math.cos(c.rot * 1.3))); g.restore();
+  }
+  confeti = confeti.filter(c => c.vida > 0 && c.y < H + 20);
+  g.font = `600 italic 18px ${SERIF}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const x of textos) {
+    if (mover) { x.vida -= dt * .9; x.y -= 26 * dt; }
+    g.globalAlpha = limitar(x.vida * 2, 0, 1); g.lineWidth = 4; g.strokeStyle = C.papel; g.strokeText(x.txt, x.x, x.y); g.fillStyle = x.color; g.fillText(x.txt, x.x, x.y);
+  }
+  g.globalAlpha = 1; textos = textos.filter(x => x.vida > 0);
+  requestAnimationFrame(cuadro);
+}
+
+/* ════════════════ Pantallas ════════════════ */
+const ILUS_REGALO = `<svg viewBox="0 0 120 110" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="${C.tinta}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+  <ellipse cx="60" cy="102" rx="44" ry="5" fill="${C.rojo3}" stroke="none" opacity=".35"/>
+  <rect x="18" y="44" width="84" height="56" rx="8" fill="${C.rojo}"/>
+  <rect x="12" y="32" width="96" height="18" rx="6" fill="${C.rojo}"/>
+  <path d="M52 32v68M68 32v68" stroke-width="0"/><rect x="52" y="32" width="16" height="68" fill="${ORO}"/>
+  <path d="M42 70q5-5 10 0M68 70q5-5 10 0"/><path d="M55 80q5 5 10 0"/>
+  <ellipse cx="37" cy="80" rx="6" ry="3.5" fill="${C.rosa}" stroke="none"/><ellipse cx="83" cy="80" rx="6" ry="3.5" fill="${C.rosa}" stroke="none"/>
+  <path d="M60 30C50 10 30 14 38 28C42 33 54 32 60 30ZM60 30C70 10 90 14 82 28C78 33 66 32 60 30Z" fill="${ORO}"/>
+  <circle cx="60" cy="30" r="5" fill="${ORO2}"/>
+  <path d="M102 12q0 8 8 8q-8 0-8 8q0-8-8-8q8 0 8-8z" fill="${C.mostaza}" stroke-width="2.4"/>
+  <path d="M14 16q0 5 5 5q-5 0-5 5q0-5-5-5q5 0 5-5z" fill="${C.papel}" stroke-width="2.2"/>
+</g></svg>`;
+$('ilus').innerHTML = ILUS_REGALO;
+
+function tarjeta({ sup = 'Día 18', titulo, texto = '', frase = '', principal, secundario = '', leyenda = false, ilus = false, abajo = false }) {
+  $('sup').textContent = sup; $('titulo').innerHTML = titulo; $('texto').textContent = texto; $('texto').hidden = !texto;
+  $('frase').textContent = frase; $('frase').hidden = !frase;
+  $('principal').textContent = principal; $('secundario').textContent = secundario; $('secundario').hidden = !secundario;
+  $('leyenda').hidden = !leyenda; $('ilus').hidden = !ilus;
+  $('capa').classList.toggle('abajo', abajo); $('capa').hidden = false;
+  const tj = $('tarjeta'); tj.style.animation = 'none'; void tj.offsetWidth; tj.style.animation = '';
+}
+function ocultarTarjeta() { $('capa').hidden = true; }
+
+function empezar() {
+  iniciarAudio();
+  if (estado === 'inicio' || estado === 'fin' || estado === 'final' || estado === 'perdido-nuevo') reiniciar();
+  estado = 'juego'; ocultarTarjeta(); $('pausa').hidden = false;
+}
+function seguir() {           // tras perder: seguir donde ibas, con vidas nuevas
+  iniciarAudio(); vidas = AJUSTES.vidas; bolas = []; nuevaBola(); estado = 'juego'; ocultarTarjeta(); $('pausa').hidden = false;
+}
+function pausar() {
+  if (estado !== 'juego') return;
+  estado = 'pausa'; $('pausa').hidden = true;
+  tarjeta({ sup: `${avance()}% desenvuelto`, titulo: 'En <em>pausa</em>', texto: 'El regalo te espera.', principal: 'Continuar' });
+}
+function perder() {
+  estado = 'perdido'; $('pausa').hidden = true;
+  tarjeta({ sup: `${avance()}% desenvuelto`, titulo: '¡Uy! <em>se escapó</em>', texto: 'No pasa nada: puedes seguir justo donde ibas, con todos los papeles que ya rompiste.', principal: 'Seguir desde aquí', secundario: 'Empezar de cero' });
+}
+function ganar() {
+  estado = 'final'; finalT = 0; $('pausa').hidden = true; bolas = []; letras = []; poderes = [];
+  [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tono(f, .3, 'triangle', .08, i * .13));
+  for (let i = 0; i < 4; i++) setTimeout(() => chispas(azar(60, 300), CAJA.y + azar(0, 60), 30, [C.rojo, C.rosa, C.mostaza, C.menta, C.celeste, C.papel], 200), i * 220);
+  setTimeout(() => { if (estado === 'final') tarjeta({ sup: 'Día 18', titulo: CONTENIDO.tituloFinal, texto: CONTENIDO.mensajeFinal, principal: 'Jugar otra vez', abajo: true }); }, 2600);
+}
+
+$('principal').addEventListener('click', e => {
+  e.currentTarget.blur();
+  if (estado === 'pausa') { estado = 'juego'; ocultarTarjeta(); $('pausa').hidden = false; }
+  else if (estado === 'perdido') seguir();
+  else empezar();
+});
+$('secundario').addEventListener('click', e => { e.currentTarget.blur(); estado = 'perdido-nuevo'; empezar(); });
+$('pausa').addEventListener('click', e => { e.currentTarget.blur(); pausar(); });
+const btnSonido = $('sonido');
+function pintarSonido() { btnSonido.classList.toggle('mudo', !sonido); btnSonido.setAttribute('aria-pressed', sonido); }
+btnSonido.addEventListener('click', e => { e.currentTarget.blur(); sonido = !sonido; try { localStorage.setItem('dia18-sonido', sonido ? '1' : '0'); } catch (er) {} if (sonido) iniciarAudio(); pintarSonido(); });
+pintarSonido();
+
+/* ════════════════ Controles ════════════════ */
+const apuntar = e => { const r = cv.getBoundingClientRect(); tabla.meta = (e.clientX - r.left) / r.width * W; };
+cv.addEventListener('pointerdown', e => { if (estado !== 'juego') return; cv.setPointerCapture(e.pointerId); apuntar(e); lanzar(); });
+cv.addEventListener('pointermove', e => { if (estado === 'juego') apuntar(e); });
+addEventListener('keydown', e => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k === 'p' || k === 'Escape') { if (estado === 'juego') pausar(); else if (estado === 'pausa') $('principal').click(); return; }
+  if ((k === ' ' || k === 'ArrowUp') && estado === 'juego') { e.preventDefault(); lanzar(); return; }
+  if (k.startsWith('Arrow')) e.preventDefault();
+  teclas[k] = true;
+});
+addEventListener('keyup', e => { teclas[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
+addEventListener('blur', () => { for (const k in teclas) teclas[k] = false; pausar(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
+
+/* ════════════════ Arranque ════════════════ */
+pintarFondo(); crearPapeles(); crearFrase(); pintarDentro();
+if (document.fonts) document.fonts.ready.then(() => pintarDentro());
+if (CONTENIDO.imagen) { const im = new Image(); im.onload = () => { imagenPropia = im; pintarDentro(); }; im.src = CONTENIDO.imagen; }
+ajustar(); requestAnimationFrame(cuadro);
+/* Atajos para probar: #final muestra la revelación, #casi deja solo unos papeles */
+if (location.hash === '#final') { reiniciar(); papeles.forEach(p => p.vivo = false); lazo.vivo = false; huecos.forEach(h => h.lleno = true); ganar(); }
+if (location.hash === '#casi') { empezar(); papeles.forEach((p, i) => { if (i % 7) { if (p.letra !== null) huecos[p.letra].lleno = true; p.vivo = false; } }); }
+window.__dia18 = { get estado() { return estado; }, actualizar, tabla, get bolas() { return bolas; }, lanzar, empezar, avance, get letras() { return letras; }, get lazo() { return lazo; }, vivos, pendientes };
+})();
+</script>
+</body>
+</html>
