@@ -20,7 +20,7 @@ const CONTENIDO = {
   dia: 22,
   titulo: "¡Se fue",
   titulo2: "la luz!",
-  intro: "Y justo antes de Navidad. Agarra la lupa con linterna y busca las 5 cositas que se perdieron en la casa.",
+  intro: "En esta casa está a punto de irse la luz, y 5 cositas se van a perder en la oscuridad. ¡Ayuda a encontrarlas!",
   objetos: {
     estrella: "Estrella",
     nino: "Niño Jesús",
@@ -83,10 +83,9 @@ button{font-family:inherit}
   transition:background-color .3s;
 }
 .casilla .muesca{position:absolute;top:0;left:50%;width:20px;height:10px;transform:translateX(-50%);border-radius:0 0 10px 10px;background:var(--rojo-3);box-shadow:inset 0 3px 4px rgba(0,0,0,.28)}
-.casilla svg.ico{width:36px;height:36px;overflow:visible;filter:brightness(0);opacity:.2;transition:filter .3s,opacity .3s}
+.casilla svg.ico{width:36px;height:36px;overflow:visible}
 .casilla .t{font-family:var(--serif);font-variation-settings:"SOFT" 100,"WONK" 0;font-weight:600;font-size:clamp(11px,3.1vw,14px);line-height:1;white-space:nowrap}
 .casilla.lista{background-color:var(--c);animation:salta .45s cubic-bezier(.2,.9,.3,1.4)}
-.casilla.lista svg.ico{filter:none;opacity:1}
 .casilla .sello{position:absolute;top:-7px;right:-3px;width:21px;height:21px;border-radius:50%;display:none;place-items:center;background:var(--menta);color:var(--papel);border:2px solid var(--papel)}
 .casilla .sello svg{width:11px;height:11px}
 .casilla.lista .sello{display:grid}
@@ -125,6 +124,9 @@ button{font-family:inherit}
 .toast.arriba{bottom:auto;top:16px}
 .toast.ver{opacity:1;transform:translate(-50%,0)}
 .toast b{font-family:var(--serif);font-style:italic;font-weight:600;font-variation-settings:"SOFT" 100,"WONK" 1}
+
+.ahi{position:absolute;z-index:4;padding:7px 14px;border-radius:99px;background:var(--menta);color:var(--papel);font-size:14px;font-weight:700;white-space:nowrap;box-shadow:0 3px 0 var(--menta-2);transform:translate(-50%,-50%) scale(.6);opacity:0;transition:transform .2s cubic-bezier(.2,1.5,.4,1),opacity .15s;pointer-events:none}
+.ahi.ver{transform:translate(-50%,-50%);opacity:1}
 
 .vuela{position:fixed;z-index:30;pointer-events:none;width:64px;height:64px;margin:-32px 0 0 -32px}
 .vuela svg{width:100%;height:100%;overflow:visible}
@@ -171,6 +173,9 @@ button{font-family:inherit}
   .toast{padding:8px 13px;font-size:12.5px;bottom:9px} .toast.arriba{top:9px}
 }
 
+/* Muy chiquito: sin los pasos, para que el botón siempre se vea (el juego igual los va enseñando) */
+@media (max-height:440px) and (max-width:330px){.pasos{display:none}}
+
 .confeti{position:fixed;inset:0;z-index:70;overflow:hidden;pointer-events:none}
 .confeti i{position:absolute;top:-20px;left:var(--x);width:var(--w);height:var(--h);border-radius:2px;background:var(--c);animation:caer var(--t) cubic-bezier(.25,.6,.45,1) var(--d) forwards}
 @keyframes caer{to{transform:translate3d(var(--dx),110vh,0) rotate(var(--r))}}
@@ -194,6 +199,7 @@ button{font-family:inherit}
   </div>
   <main class="escena" id="escena">
     <canvas id="lienzo" tabindex="0" role="application" aria-label="Casa a oscuras. Mueve la linterna con el cursor, el dedo o las flechas, y pulsa sobre un objeto para recogerlo."></canvas>
+    <div class="ahi" id="ahi" aria-hidden="true"></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </main>
   <div class="bandeja" id="bandeja" aria-label="Objetos por encontrar"></div>
@@ -420,39 +426,63 @@ function aPantalla(p){
 }
 const ponObj = (k, p) => { const e = (p.e || 1) * TAM / 48; return `<g transform="translate(${p.x} ${p.y}) rotate(${p.g || 0}) scale(${e}) translate(-24 -24)" stroke-width="2.4">${OBJ[k]}</g>`; };
 
-function dibujoCasa(luz){
-  const cuarto = (nombre, fn) => {
-    const c = celdas[nombre];
-    const dentro = fn(c.extra, c.sube, luz)
+/* Pinta el dibujo directamente en un lienzo, forma por forma. No usa imágenes
+   (blob: o data:) porque algunos visores las bloquean y la casa saldría negra. */
+const lector = new DOMParser();
+function pintarForma(c, el, h){
+  const a = n => el.getAttribute(n), num = n => parseFloat(a(n)) || 0;
+  const e = { ...h };
+  for (const [k, n] of [['fill', 'fill'], ['stroke', 'stroke'], ['w', 'stroke-width'], ['cap', 'stroke-linecap'], ['dash', 'stroke-dasharray']]) if (el.hasAttribute(n)) e[k] = a(n);
+  if (el.hasAttribute('opacity')) e.op = h.op * num('opacity');
+  c.save();
+  const t = a('transform');
+  if (t) for (const [, f, v] of t.matchAll(/(\w+)\(([^)]*)\)/g)) {
+    const [x, y, z] = v.trim().split(/[\s,]+/).map(Number);
+    if (f === 'translate') c.translate(x, y || 0);
+    else if (f === 'scale') c.scale(x, y === undefined ? x : y);
+    else if (f === 'rotate') { c.translate(y || 0, z || 0); c.rotate(x * Math.PI / 180); c.translate(-(y || 0), -(z || 0)); }
+  }
+  let p = null;
+  if (el.tagName === 'path') p = new Path2D(a('d'));
+  else if (el.tagName === 'circle') { p = new Path2D(); p.arc(num('cx'), num('cy'), num('r'), 0, Math.PI * 2); }
+  else if (el.tagName === 'ellipse') { p = new Path2D(); p.ellipse(num('cx'), num('cy'), num('rx'), num('ry'), 0, 0, Math.PI * 2); }
+  else if (el.tagName === 'rect') {
+    const x = num('x'), y = num('y'), w = num('width'), l = num('height'), q = Math.min(num('rx'), w / 2, l / 2); p = new Path2D();
+    if (q) { p.moveTo(x + q, y); p.arcTo(x + w, y, x + w, y + l, q); p.arcTo(x + w, y + l, x, y + l, q); p.arcTo(x, y + l, x, y, q); p.arcTo(x, y, x + w, y, q); p.closePath(); } else p.rect(x, y, w, l);
+  }
+  if (p) {
+    c.globalAlpha = e.op;
+    if (e.fill !== 'none') { c.fillStyle = e.fill; c.fill(p); }
+    if (e.stroke !== 'none') { c.strokeStyle = e.stroke; c.lineWidth = +e.w; c.lineCap = e.cap; c.lineJoin = 'round'; c.setLineDash(e.dash ? e.dash.split(/[\s,]+/).map(Number) : []); c.stroke(p); }
+  }
+  for (const h2 of el.children) pintarForma(c, h2, e);
+  c.restore();
+}
+/* modo: 'fondo' (sin objetos), 'lupa' (con los objetos escondidos) o 'luz' (todo en su sitio) */
+function dibujar(modo){
+  const f = Math.min(dpr * (modo === 'lupa' ? zoom : 1), Math.sqrt(9e6 / (W * H)));
+  const lz = document.createElement('canvas'); lz.width = Math.round(W * f); lz.height = Math.round(H * f);
+  const c = lz.getContext('2d'); c.scale(lz.width / W, lz.height / H);
+  for (const [nombre, fn] of [['cocina', cocina], ['sala', sala]]) {
+    const q = celdas[nombre];
+    const dentro = fn(q.extra, q.sube, modo === 'luz')
       .replace(/\{\{casa:(\w+)\}\}/g, (_, k) => CLAVES.includes(k) ? ponObj(k, CASA[k]) : '')
-      .replace(/\{\{(\w+)\}\}/g, (_, id) => { const o = !luz && ocultos.find(o => o.donde === id && !o.hallado); return o ? ponObj(o.k, ESCONDITES[id]) : ''; });
-    return `<svg x="${c.x}" y="${c.y}" width="${c.cw}" height="${c.ch}" viewBox="${-(c.w - 800) / 2} ${-c.extra} ${c.w} ${c.h}"><g fill="none" stroke="${T}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${dentro}</g></svg>`;
-  };
-  const div = celdas.lado ? `<path d="M${W / 2} 0V${H}"` : `<path d="M0 ${H / 2}H${W}"`;
+      .replace(/\{\{(\w+)\}\}/g, (_, id) => { const o = modo === 'lupa' && ocultos.find(o => o.donde === id && !o.hallado); return o ? ponObj(o.k, ESCONDITES[id]) : ''; });
+    const raiz = lector.parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${dentro}</svg>`, 'image/svg+xml').documentElement;
+    c.save(); c.beginPath(); c.rect(q.x, q.y, q.cw, q.ch); c.clip();
+    c.translate(q.x, q.y); c.scale(q.s, q.s); c.translate((q.w - 800) / 2, q.extra);
+    for (const el of raiz.children) pintarForma(c, el, { fill: 'none', stroke: T, w: 4, cap: 'round', dash: '', op: 1 });
+    c.restore();
+  }
   const g = Math.max(8, 20 * celdas.sala.s);
-  return `${cuarto('cocina', cocina)}${cuarto('sala', sala)}${div} stroke="${T}" stroke-width="${g}"/>${div} stroke="${P}" stroke-width="${g * .5}"/>`;
+  for (const [col, an] of [[T, g], [P, g * .5]]) { c.fillStyle = col; if (celdas.lado) c.fillRect(W / 2 - an / 2, 0, an, H); else c.fillRect(0, H / 2 - an / 2, W, an); }
+  return lz;
 }
-/* Pasa el dibujo a imagen, con resolución extra para que la lupa se vea nítida */
-function aImagen(luz){
-  const f = Math.min(dpr * Math.max(1, zoom), Math.sqrt(9e6 / (W * H)));
-  const w = Math.round(W * f), h = Math.round(H * f);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${W} ${H}">${dibujoCasa(luz)}</svg>`;
-  return new Promise((ok, mal) => {
-    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })), im = new Image();
-    im.onload = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h); URL.revokeObjectURL(url); ok(c); };
-    im.onerror = () => { URL.revokeObjectURL(url); mal(new Error('No se pudo dibujar la casa')); };
-    im.src = url;
-  });
-}
-let imgOscura = null, imgLuz = null, turno = 0;
-async function rehacer(){
-  const t = ++turno;
-  const a = await aImagen(false); if (t !== turno) return; imgOscura = a;
-  const b = await aImagen(true); if (t !== turno) return; imgLuz = b;
-}
+let imgFondo = null, imgLupa = null, imgLuz = null;
+function rehacer(){ imgFondo = dibujar('fondo'); imgLupa = dibujar('lupa'); imgLuz = dibujar('luz'); }
 
 /* ───────── Partida ───────── */
-let ocultos = [], jugando = false, encendida = false, oscuridad = 1, tiempo = 0, pistas = 0, pistaDe = null, brillo = null;
+let ocultos = [], jugando = false, encendida = false, oscuridad = 1, tiempo = 0, pistas = 0, pistaDe = null, brillo = null, guia = 0, quieta = 0, recorrido = 0, tipo = matchMedia('(pointer:coarse)').matches ? 'touch' : 'mouse';
 const luz = { x: 0, y: 0, tx: 0, ty: 0, ver: 0 };
 const barajar = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function esconder(){
@@ -469,18 +499,19 @@ function esconder(){
   }
   return [];
 }
-async function nuevaPartida(){
-  ocultos = esconder(); encendida = false; oscuridad = 1; tiempo = 0; pistas = 0; pistaDe = null; brillo = null;
+function nuevaPartida(){
+  // Empieza con la luz prendida y todo en su sitio; el apagón llega al darle a jugar
+  ocultos = esconder(); encendida = true; oscuridad = 0; guia = 0; quieta = 0; recorrido = 0; tiempo = 0; pistas = 0; pistaDe = null; brillo = null;
   document.querySelectorAll('.cartel').forEach(e => e.remove());
   $('bandeja').innerHTML = CLAVES.map((k, i) => `<div class="casilla" data-k="${k}" role="img" title="${esc(C.objetos[k])}" aria-label="${esc(C.objetos[k])}" style="--c:${COLORES[i % 5]}"><i class="muesca"></i>${svgIco(k)}<span class="t">${esc(C.objetos[k])}</span><span class="sello"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.500l2.8 2.800L10 3.5"/></svg></span></div>`).join('');
   $('bPista').disabled = false; estado();
   luz.x = luz.tx = W / 2; luz.y = luz.ty = H / 2;
-  await rehacer();
+  rehacer();
 }
 const mmss = s => `${s / 60 | 0}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
 function estado(){
   const n = ocultos.filter(o => o.hallado).length;
-  $('cuenta').textContent = `${n}/${CLAVES.length} encontradas`; $('reloj').textContent = mmss(tiempo);
+  $('cuenta').textContent = `${n} de ${CLAVES.length} encontradas`; $('reloj').textContent = mmss(tiempo);
 }
 
 /* ───────── Tocar ───────── */
@@ -496,12 +527,31 @@ function tocar(px, py){
     const p = aPantalla(ESCONDITES[o.donde]), r = Math.max(24 / z, TAM * .55 * p.s), q = Math.hypot(x - p.x, y - p.y);
     if (q < r && q < dm) { mejor = o; dm = q; }
   }
-  if (mejor) return encontrar(mejor);
+  mejor = mejor || aLaVista();             // si la lupa ya lo tiene, basta con tocar
+  if (mejor) { encontrar(mejor); return true; }
+  if (guia) return sonar('toc');
   const c = CURIOSOS.find(c => { const p = aPantalla({ sala: c[0], x: c[1], y: c[2], alto: c[5] }); return Math.hypot(x - p.x, y - p.y) < c[3] * p.s; });
   if (c) { toast(c[4], y); sonar(c[4].includes('Miau') ? 'miau' : 'toc'); } else sonar('toc');
 }
+/* El objeto que la lupa tiene enfocado en este momento */
+function aLaVista(){
+  let mejor = null, dm = radio * .72 / zoom;
+  for (const o of ocultos) { if (o.hallado) continue; const p = aPantalla(ESCONDITES[o.donde]), d = Math.hypot(luz.x - p.x, luz.y - p.y); if (d < dm) { mejor = o; dm = d; } }
+  return mejor;
+}
+/* Primera búsqueda guiada: 1) mover la lupa, 2) recoger lo que brilla */
+function guiar(paso){
+  guia = paso;
+  const dedo = tipo === 'touch';
+  if (paso === 1) toast(dedo ? '<b>Arrastra el dedo</b> por la casa: la lupa te sigue' : '<b>Mueve el mouse</b> por la casa: la lupa te sigue', 0, true);
+  if (paso === 2) {
+    const o = ocultos.find(o => !o.hallado), p = ESCONDITES[o.donde];
+    brillo = { p, t: Infinity };
+    toast(`¿Ves ese <b>brillo</b>? Lleva la lupa hasta ahí`, aPantalla(p).y, true);
+  }
+}
 async function encontrar(o){
-  o.hallado = true; brillo = null; estado();
+  o.hallado = true; brillo = null; quieta = 0; estado();
   const n = ocultos.filter(q => q.hallado).length, fin = n === ocultos.length;
   if (fin) { jugando = false; $('bPista').disabled = true; }
   const r = zona.getBoundingClientRect(), p = aPantalla(ESCONDITES[o.donde]), z = zoom;
@@ -516,10 +566,11 @@ async function encontrar(o){
     { transform: 'scale(.8)' }, { transform: 'scale(1.7) rotate(-10deg)', offset: .3 }, { transform: 'scale(1.6) rotate(8deg)', offset: .5 },
     { transform: `translate(${dx}px,${dy}px) scale(${e})` }
   ], { duration: 950, easing: 'ease-in-out' });
-  const hecho = rehacer();
+  imgLupa = dibujar('lupa');
   await listo.finished.catch(() => {});
   v.remove(); casilla.classList.add('lista'); sonar('caja');
-  if (fin) { await hecho; await espera(500); llegoLaLuz(); }
+  if (guia) { guia = 0; if (!fin) toast(`¡Eso es! Ahora busca las otras <b>${ocultos.length - 1}</b>`, luz.y); }
+  if (fin) { await espera(500); llegoLaLuz(); }
 }
 function chispas(x, y){
   for (let k = 0; k < 12; k++) {
@@ -531,19 +582,19 @@ function chispas(x, y){
   }
 }
 let toastT;
-function toast(html, y){
+function toast(html, y, fijo){
   const t = $('toast'); t.classList.toggle('arriba', (y == null ? luz.y : y) > H * .55);
-  t.innerHTML = html; t.classList.add('ver'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('ver'), 3200);
+  t.innerHTML = html; t.classList.add('ver'); clearTimeout(toastT); if (!fijo) toastT = setTimeout(() => t.classList.remove('ver'), 3200);
 }
 /* 1.ª pista: en qué cuarto está. 2.ª: el escondite, con un destello encima. */
-$('bPista').addEventListener('click', () => {
-  if (!jugando) return;
+$('bPista').addEventListener('click', () => { if (jugando && !guia) darPista(); });
+function darPista(){
   const o = (pistaDe && !pistaDe.hallado && pistaDe) || ocultos.find(o => !o.hallado); if (!o) return;
   const e = ESCONDITES[o.donde], nombre = esc(C.objetos[o.k]); pistas++;
   if (pistaDe !== o) { pistaDe = o; toast(`<b>${nombre}</b>: busca en la <b>${e.sala}</b>`, 0); }
-  else { toast(`<b>${nombre}</b>: ${e.pista}`, aPantalla(e).y); brillo = { p: e, t: 3.5 }; }
+  else { toast(`<b>${nombre}</b>: ${e.pista}`, aPantalla(e).y); brillo = { p: e, t: 5 }; }
   sonar('pista');
-});
+}
 
 /* ───────── Final ───────── */
 async function llegoLaLuz(){
@@ -561,15 +612,15 @@ async function llegoLaLuz(){
 
 /* ───────── Pintar ───────── */
 function pintar(t){
-  if (!imgOscura) return;
-  const img = encendida && imgLuz ? imgLuz : imgOscura, k = img.width / W;
+  if (!imgFondo) return;
+  const img = encendida ? imgLuz : imgFondo;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.drawImage(img, 0, 0, W, H);
   if (oscuridad <= 0) return;
   // Oscuridad, con agujeros suaves donde hay luz
   const hueco = (x, y, r, f) => { const g = sx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(0,0,0,${f})`); g.addColorStop(.45, `rgba(0,0,0,${f * .55})`); g.addColorStop(1, 'rgba(0,0,0,0)'); sx.fillStyle = g; sx.fillRect(x - r, y - r, r * 2, r * 2); };
   sx.setTransform(.5, 0, 0, .5, 0, 0);
-  sx.globalCompositeOperation = 'copy'; sx.fillStyle = `rgba(20,12,14,${.988 * oscuridad})`; sx.fillRect(0, 0, W, H);
+  sx.globalCompositeOperation = 'copy'; sx.fillStyle = `rgba(20,12,14,${.93 * oscuridad})`; sx.fillRect(0, 0, W, H);
   sx.globalCompositeOperation = 'destination-out';
   const v = aPantalla(VELA), tiembla = 1 + Math.sin(t * 9) * .04 + Math.sin(t * 23) * .03;
   hueco(v.x, v.y, 120 * v.s * tiembla, .75);
@@ -580,7 +631,7 @@ function pintar(t){
   ctx.fillStyle = gv; ctx.fillRect(v.x - 100 * v.s, v.y - 100 * v.s, 200 * v.s, 200 * v.s); ctx.restore();
   ojosGato(t);
   if (brillo) destello(t);
-  if (luz.ver > .01) lupa(img, k);
+  if (luz.ver > .01) lupa(encendida ? imgLuz : imgLupa);
 }
 function ojosGato(t){
   const p = aPantalla({ sala: 'sala', x: 540, y: 530 }), s = p.s, d = Math.hypot(luz.x - p.x, luz.y - p.y);
@@ -596,12 +647,13 @@ function ojosGato(t){
 function destello(t){
   const p = aPantalla(brillo.p), r = (30 + Math.sin(t * 7) * 8) * Math.max(.6, p.s * 1.4);
   ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(t * .8); ctx.globalAlpha = Math.min(1, brillo.t) * .9;
+  const an = t * .9 % 1; ctx.save(); ctx.globalAlpha *= 1 - an; ctx.strokeStyle = MO; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, r * (.6 + an * 1.3), 0, 7); ctx.stroke(); ctx.restore();
   ctx.fillStyle = MO; ctx.beginPath();
   for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = i % 2 ? r * .25 : r; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); }
   ctx.closePath(); ctx.fill(); ctx.restore();
 }
 const MANGO = Math.PI * .3;                 // inclinación del mango
-function lupa(img, k){
+function lupa(img){
   const { x, y } = luz, r = radio, z = zoom;
   ctx.save(); ctx.globalAlpha = luz.ver * Math.min(1, oscuridad * 1.5);
   // Mango
@@ -622,11 +674,20 @@ function lupa(img, k){
   ctx.restore();
   // Aro
   const an = Math.max(5, r * .085);
-  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.lineWidth = an + Math.max(4, r * .06); ctx.strokeStyle = T; ctx.stroke(); ctx.lineWidth = an; ctx.strokeStyle = MO; ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.lineWidth = an + Math.max(4, r * .06); ctx.strokeStyle = T; ctx.stroke(); ctx.lineWidth = an; ctx.strokeStyle = jugando && aLaVista() ? '#7FD6BE' : MO; ctx.stroke();
   ctx.restore();
 }
 function caja2(x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); ctx.fill(); ctx.stroke(); }
 
+/* Cartelito junto a la lupa cuando tiene un objeto enfocado */
+const ahi = $('ahi');
+function avisar(){
+  const o = jugando && luz.ver > .5 && aLaVista(); ahi.classList.toggle('ver', !!o);
+  if (!o) return;
+  ahi.textContent = tipo === 'touch' ? '¡Ahí está! Toca aquí' : '¡Ahí está! Haz clic';
+  const m = ahi.offsetWidth / 2 + 6, arriba = luz.y - radio - 30;
+  ahi.style.left = Math.max(m, Math.min(W - m, luz.x)) + 'px'; ahi.style.top = (arriba > 18 ? arriba : Math.min(H - 20, luz.y + radio + 30)) + 'px';
+}
 let antes = 0, seg = -1;
 function bucle(ms){
   const dt = Math.min(.1, (ms - antes) / 1000); antes = ms;
@@ -639,6 +700,13 @@ function bucle(ms){
   const f = 1 - Math.exp(-dt * 26); luz.x += (luz.tx - luz.x) * f; luz.y += (luz.ty - luz.y) * f;
   luz.ver += ((jugando ? 1 : 0) - luz.ver) * (1 - Math.exp(-dt * 8));
   if (brillo && (brillo.t -= dt) <= 0) brillo = null;
+  if (jugando) {
+    recorrido += Math.hypot(luz.tx - luz.x, luz.ty - luz.y);
+    if (guia === 1 && recorrido > radio * 6) guiar(2);
+    // Medio minuto sin encontrar nada: la pista llega sola
+    if (!guia && (quieta += dt) > 30) { quieta = 12; darPista(); }
+  }
+  avisar();
   pintar(ms / 1000);
   requestAnimationFrame(bucle);
 }
@@ -649,16 +717,16 @@ function bucle(ms){
 let dedo = null;
 const lugar = e => { const r = lienzo.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 lienzo.addEventListener('pointermove', e => {
-  const p = lugar(e);
-  if (e.pointerType === 'mouse') { luz.tx = p.x; luz.ty = p.y; return; }
+  const p = lugar(e); if (e.pointerType !== 'touch') tipo = 'mouse';
+  if (e.pointerType !== 'touch') { luz.tx = p.x; luz.ty = p.y; return; }
   if (!dedo || dedo.id !== e.pointerId) return;
   if (!dedo.mueve && Math.hypot(p.x - dedo.x, p.y - dedo.y) > 9) dedo.mueve = true;
   if (dedo.mueve) { const d = radio + 34; luz.tx = p.x - Math.cos(MANGO) * d; luz.ty = p.y - Math.sin(MANGO) * d; }
 });
 lienzo.addEventListener('pointerdown', e => {
   if (e.button > 0) return;
-  const p = lugar(e);
-  if (e.pointerType === 'mouse') { luz.x = luz.tx = p.x; luz.y = luz.ty = p.y; tocar(p.x, p.y); return; }
+  const p = lugar(e); tipo = e.pointerType === 'touch' ? 'touch' : 'mouse';
+  if (e.pointerType !== 'touch') { luz.x = luz.tx = p.x; luz.y = luz.ty = p.y; tocar(p.x, p.y); return; }
   if (dedo) return;
   dedo = { id: e.pointerId, x: p.x, y: p.y, t: performance.now(), mueve: false };
   try { lienzo.setPointerCapture(e.pointerId); } catch (err) {}
@@ -668,7 +736,7 @@ const soltar = e => {
   const d = dedo; dedo = null;
   if (e.type !== 'pointerup' || d.mueve) return;
   const alumbrado = Math.hypot(d.x - luz.x, d.y - luz.y) < radio * 1.25;
-  if (alumbrado) tocar(d.x, d.y); else { luz.tx = d.x; luz.ty = d.y; }
+  if (!(alumbrado && tocar(d.x, d.y))) { luz.tx = d.x; luz.ty = d.y; }   // si no había nada, la lupa va hasta el dedo
 };
 lienzo.addEventListener('pointerup', soltar); lienzo.addEventListener('pointercancel', soltar);
 lienzo.addEventListener('contextmenu', e => e.preventDefault());
@@ -689,20 +757,25 @@ function abrirModal({ color, ilus, meta, titulo, cuerpo }){
 }
 let cierra;
 function cerrarModal(){ const v = $('velo'); v.classList.remove('ver'); cierra = setTimeout(() => { v.hidden = true; }, 320); }
-function empezar(){ cerrarModal(); jugando = true; zona.classList.add('jugando'); lienzo.focus({ preventScroll: true }); sonar('clic'); }
+async function empezar(){
+  cerrarModal(); await espera(500);
+  for (const [a, ms] of [[.7, 90], [0, 200], [.85, 90], [0, 320]]) { oscuridad = a; if (a) sonar('chispazo'); await espera(ms); }
+  encendida = false; oscuridad = 1; sonar('apagon'); await espera(700);
+  jugando = true; zona.classList.add('jugando'); lienzo.focus({ preventScroll: true }); sonar('clic'); guiar(1);
+}
 
 function inicio(){
-  const tactil = matchMedia('(pointer:coarse)').matches;
+  const tactil = tipo === 'touch';
   abrirModal({
     color: 'var(--celeste)', ilus: ilusLinterna(), meta: `Regalo Nº ${C.dia}`,
     titulo: `${esc(C.titulo)} <em>${esc(C.titulo2)}</em>`,
     cuerpo: `<p>${esc(C.intro)}</p>
       <ol class="pasos">
-        <li><span class="letra">1</span>${tactil ? 'Arrastra el dedo para alumbrar la casa.' : 'Mueve el cursor para alumbrar la casa.'}</li>
-        <li><span class="letra">2</span>${tactil ? 'Cuando veas una de las 5 cositas, tócala.' : 'Cuando veas una de las 5 cositas, haz clic en ella.'}</li>
-        <li><span class="letra">3</span>¿No aparece? El bombillo de arriba te da una pista.</li>
+        <li><span class="letra">1</span>${tactil ? 'Arrastra el dedo: la lupa alumbra por donde pasas.' : 'Mueve el mouse: la lupa alumbra por donde pasas.'}</li>
+        <li><span class="letra">2</span>${tactil ? 'Cuando la lupa se ponga verde, toca el objeto.' : 'Cuando la lupa se ponga verde, haz clic.'}</li>
+        <li><span class="letra">3</span>Encuentra las 5 cositas y vuelve la luz.</li>
       </ol>
-      <div class="acciones"><button class="btn" id="mJugar" type="button">Prender la linterna</button></div>`
+      <div class="acciones"><button class="btn" id="mJugar" type="button">¡A buscar!</button></div>`
   });
   $('mJugar').onclick = empezar;
 }
@@ -716,7 +789,7 @@ function ganar(){
       <div class="acciones"><button class="btn" id="mVer" type="button">Ver la casa</button><button class="enlace" id="mOtra" type="button">Jugar otra vez</button></div>`
   });
   $('mVer').onclick = cerrarModal;
-  $('mOtra').onclick = async () => { await nuevaPartida(); empezar(); };
+  $('mOtra').onclick = () => { nuevaPartida(); empezar(); };
 }
 function confeti(){
   const c = document.createElement('div'); c.className = 'confeti'; const cols = [R, MO, M, CE, RO, P];
@@ -757,6 +830,7 @@ function sonar(q, n = 0){
     caja: () => tono(420, 0, .1, 'sine', .1, 640),
     pista: () => { tono(784, 0, .2, 'sine', .07); tono(1175, .1, .3, 'sine', .07); },
     chispazo: () => tono(110, 0, .07, 'sawtooth', .05),
+    apagon: () => tono(420, 0, .5, 'sine', .12, 70),
     luz: () => tono(180, 0, .45, 'sine', .12, 720),
     ganar: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tono(f, .1 + i * .11, .45, 'triangle', .1))
   };
